@@ -6,6 +6,8 @@ terraform.tfstate.backup
 *.tfstate
 *.tfstate.*
 secrets.yaml
+terraform/lambda.zip
+lambda.zip
 
 # IDE
 .idea/
