@@ -1,0 +1,28 @@
+[project]
+name = "tf-email"
+version = "0.1.0"
+description = "Family email platform: SES receiving/sending, delivery Lambda, for mdekort.nl"
+authors = [{name = "Melvyn de Kort", email = "melvyn@mdekort.nl"}]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.0.3",
+    "pytest-cov>=7.1.0",
+    "boto3>=1.42.88",
+    "moto>=5.1.22",
+    "pylint>=3.3.0",
+    "ruff>=0.16.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["mail_delivery"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
