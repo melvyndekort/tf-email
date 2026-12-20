@@ -1,0 +1,25 @@
+name: Request SES Production Access
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  request:
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-region: eu-west-1
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+      - run: |
+          aws sesv2 put-account-details \
+            --mail-type TRANSACTIONAL \
+            --website-url "https://melvyndekort.github.io" \
+            --use-case-description "I'm building a family email setup for 5 people on my personal domain, mdekort.nl, and want to use Amazon SES as the central email gateway for sending and receiving. This is personal, low-volume transactional mail between myself and four family members - no marketing or bulk mail. I expect maybe a few dozen messages a day in total, and I'll be keeping an eye on bounce and complaint rates through SES's own metrics." \
+            --additional-contact-email-addresses "melvyn@mdekort.nl" \
+            --production-access-enabled \
+            --region eu-west-1
