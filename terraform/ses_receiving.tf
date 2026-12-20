@@ -21,10 +21,6 @@ resource "aws_ses_receipt_rule" "family_test" {
   }
 }
 
-# Outbound-archive BCC landing (architecture §3, §6.8, §12 step 5): S3 only,
-# no SNS/Lambda - this never needs to reach the home server, it's a permanent
-# append-only mirror of every sent message. No scanning needed either (it's
-# our own outbound mail, not untrusted inbound).
 resource "aws_ses_receipt_rule" "sent_archive" {
   name          = "sent-archive"
   rule_set_name = aws_ses_receipt_rule_set.main.rule_set_name
