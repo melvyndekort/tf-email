@@ -24,3 +24,8 @@ output "postfix_smtp_password" {
   value       = aws_iam_access_key.postfix_smtp.ses_smtp_password_v4
   sensitive   = true
 }
+
+output "archive_domain_verification_token" {
+  description = "TXT record value for _amazonses.<archive_subdomain> domain verification"
+  value       = aws_ses_domain_identity.archive.verification_token
+}
