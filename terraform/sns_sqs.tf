@@ -1,6 +1,5 @@
 resource "aws_sns_topic" "mail_delivery" {
-  name              = "mail-delivery"
-  kms_master_key_id = "alias/aws/sns"
+  name = "mail-delivery"
 }
 
 resource "aws_sns_topic_policy" "mail_delivery" {
