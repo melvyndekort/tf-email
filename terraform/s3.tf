@@ -43,6 +43,8 @@ resource "aws_s3_bucket_lifecycle_configuration" "mail" {
   }
 }
 
+data "aws_region" "current" {}
+
 resource "aws_s3_bucket_policy" "mail" {
   bucket = aws_s3_bucket.mail.id
   policy = data.aws_iam_policy_document.mail_bucket.json
@@ -64,6 +66,12 @@ data "aws_iam_policy_document" "mail_bucket" {
       test     = "StringEquals"
       variable = "aws:SourceAccount"
       values   = [data.aws_caller_identity.current.account_id]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceArn"
+      values   = ["arn:aws:ses:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:receipt-rule-set/${aws_ses_receipt_rule_set.main.rule_set_name}:receipt-rule/${aws_ses_receipt_rule.family_test.name}"]
     }
   }
 }
