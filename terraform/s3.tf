@@ -71,7 +71,7 @@ data "aws_iam_policy_document" "mail_bucket" {
     condition {
       test     = "StringEquals"
       variable = "aws:SourceArn"
-      values   = ["arn:aws:ses:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:receipt-rule-set/${aws_ses_receipt_rule_set.main.rule_set_name}:receipt-rule/${aws_ses_receipt_rule.family_test.name}"]
+      values   = ["arn:aws:ses:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:receipt-rule-set/${local.ses_rule_set_name}:receipt-rule/${local.family_test_rule_name}"]
     }
   }
 }
