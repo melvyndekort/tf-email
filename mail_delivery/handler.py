@@ -41,6 +41,10 @@ def get_tls_context():
     return ctx
 
 
+if os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+    get_tls_context()
+
+
 def lambda_handler(event, _context):
     """Deliver the mail described by an SES notification. Raises on any failure."""
     receipt = event["receipt"]
