@@ -32,13 +32,17 @@ resource "aws_s3_bucket_lifecycle_configuration" "mail" {
   bucket = aws_s3_bucket.mail.id
 
   rule {
-    id     = "expire-inbound"
+    id     = "expire-all"
     status = "Enabled"
-    filter {
-      prefix = "inbound/"
-    }
+
+    filter {}
+
     expiration {
-      days = 90
+      days = 365
+    }
+
+    noncurrent_version_expiration {
+      noncurrent_days = 1
     }
   }
 }

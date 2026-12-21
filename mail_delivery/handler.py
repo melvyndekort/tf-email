@@ -1,15 +1,11 @@
-"""SQS-triggered Lambda that relays inbound SES mail to home Postfix over mutual TLS."""
+"""Lambda that relays one inbound SES mail from S3 to home Postfix over mutual TLS."""
 
-import json
 import os
 import smtplib
 import ssl
+from functools import cache
 
 import boto3
-
-S3 = None
-SSM = None
-TLS_CONTEXT = None
 
 CERT_PARAM = "/email/delivery/client-cert"
 KEY_PARAM = "/email/delivery/client-key"
@@ -17,20 +13,17 @@ CERT_PATH = "/tmp/client.pem"
 KEY_PATH = "/tmp/client.key"
 
 
+@cache
 def _s3():
-    global S3
-    if S3 is None:
-        S3 = boto3.client("s3")
-    return S3
+    return boto3.client("s3")
 
 
+@cache
 def _ssm():
-    global SSM
-    if SSM is None:
-        SSM = boto3.client("ssm")
-    return SSM
+    return boto3.client("ssm")
 
 
+@cache
 def get_tls_context():
     """Build (and cache for the container's lifetime) the mutual-TLS context.
 
@@ -38,65 +31,30 @@ def get_tls_context():
     trust store) and presents the Lambda's own client certificate, which
     Postfix pins by public-key fingerprint.
     """
-    global TLS_CONTEXT
-    if TLS_CONTEXT is not None:
-        return TLS_CONTEXT
-
-    cert = _ssm().get_parameter(Name=CERT_PARAM, WithDecryption=True)["Parameter"]["Value"]
-    key = _ssm().get_parameter(Name=KEY_PARAM, WithDecryption=True)["Parameter"]["Value"]
-    with open(CERT_PATH, "w") as f:
-        f.write(cert)
-    with open(KEY_PATH, "w") as f:
-        f.write(key)
+    for name, path in ((CERT_PARAM, CERT_PATH), (KEY_PARAM, KEY_PATH)):
+        parameter = _ssm().get_parameter(Name=name, WithDecryption=True)["Parameter"]
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(parameter["Value"])
 
     ctx = ssl.create_default_context()
     ctx.load_cert_chain(CERT_PATH, KEY_PATH)
-    TLS_CONTEXT = ctx
-    return TLS_CONTEXT
+    return ctx
 
 
-def parse_notification(body):
-    """Extract the SES notification from an SQS record body.
-
-    The body is either the raw SES notification (if the SNS subscription
-    delivers raw messages) or an SNS envelope wrapping it in a "Message"
-    field (JSON-encoded string).
-    """
-    decoded = json.loads(body)
-    if "Message" in decoded:
-        return json.loads(decoded["Message"])
-    return decoded
-
-
-def deliver(notification, host, port):
-    """Fetch the raw mail from S3 and relay it to Postfix. Raises on any failure."""
-    mail = notification["mail"]
-    receipt = notification["receipt"]
-
-    if receipt.get("virusVerdict", {}).get("status") == "FAIL":
-        return  # policy: silently drop, see architecture doc §11
-
+def lambda_handler(event, _context):
+    """Deliver the mail described by an SES notification. Raises on any failure."""
+    receipt = event["receipt"]
     action = receipt["action"]
-    raw = _s3().get_object(Bucket=action["bucketName"], Key=action["objectKey"])["Body"].read()
+    raw = (
+        _s3()
+        .get_object(Bucket=action["bucketName"], Key=action["objectKey"])["Body"]
+        .read()
+    )
 
-    with smtplib.SMTP(host, port, timeout=20) as smtp:
-        smtp.starttls(context=get_tls_context())
-        refused = smtp.sendmail(mail["source"], receipt["recipients"], raw)
-    if refused:
-        raise RuntimeError(f"recipients refused: {refused}")
-
-
-def lambda_handler(event, context):
     host = os.environ.get("RELAY_HOST", "smtp.mdekort.nl")
     port = int(os.environ.get("RELAY_PORT", "2525"))
-
-    failures = []
-    for record in event.get("Records", []):
-        try:
-            notification = parse_notification(record["body"])
-            deliver(notification, host, port)
-        except Exception as e:  # noqa: BLE001 - any failure means "retry this message"
-            print(f"delivery failed for {record.get('messageId')}: {e}")
-            failures.append({"itemIdentifier": record["messageId"]})
-
-    return {"batchItemFailures": failures}
+    with smtplib.SMTP(host, port, timeout=20) as smtp:
+        smtp.starttls(context=get_tls_context())
+        refused = smtp.sendmail(event["mail"]["source"], receipt["recipients"], raw)
+    if refused:
+        raise RuntimeError(f"recipients refused: {refused}")

@@ -41,16 +41,6 @@ resource "aws_iam_role_policy" "mail_delivery" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "ConsumeQueue"
-        Effect = "Allow"
-        Action = [
-          "sqs:ReceiveMessage",
-          "sqs:DeleteMessage",
-          "sqs:GetQueueAttributes",
-        ]
-        Resource = aws_sqs_queue.mail_delivery.arn
-      },
-      {
         Sid      = "ReadInboundMail"
         Effect   = "Allow"
         Action   = ["s3:GetObject"]
@@ -77,7 +67,6 @@ resource "aws_lambda_function" "mail_delivery" {
   timeout       = 30
   memory_size   = 256
 
-  # Use inline code for initial deployment - will be updated by pipeline
   filename         = data.archive_file.placeholder_lambda.output_path
   source_code_hash = data.archive_file.placeholder_lambda.output_base64sha256
 
@@ -99,12 +88,4 @@ resource "aws_lambda_function" "mail_delivery" {
       source_code_hash,
     ]
   }
-}
-
-resource "aws_lambda_event_source_mapping" "mail_delivery" {
-  event_source_arn = aws_sqs_queue.mail_delivery.arn
-  function_name    = aws_lambda_function.mail_delivery.arn
-  batch_size       = 1
-
-  function_response_types = ["ReportBatchItemFailures"]
 }
