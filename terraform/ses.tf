@@ -5,3 +5,7 @@ resource "aws_ses_domain_identity" "test" {
 resource "aws_ses_domain_dkim" "test" {
   domain = aws_ses_domain_identity.test.domain
 }
+
+resource "aws_ses_domain_identity" "archive" {
+  domain = var.archive_subdomain
+}

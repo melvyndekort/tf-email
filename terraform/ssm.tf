@@ -9,3 +9,4 @@ resource "aws_ssm_parameter" "delivery_client_key" {
   type  = "SecureString"
   value = local.secrets.delivery_client_key
 }
+

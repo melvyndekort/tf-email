@@ -20,3 +20,18 @@ resource "aws_ses_receipt_rule" "family_test" {
     position          = 1
   }
 }
+
+resource "aws_ses_receipt_rule" "sent_archive" {
+  name          = "sent-archive"
+  rule_set_name = aws_ses_receipt_rule_set.main.rule_set_name
+  after         = aws_ses_receipt_rule.family_test.name
+  recipients    = [var.archive_subdomain]
+  enabled       = true
+  scan_enabled  = false
+
+  s3_action {
+    bucket_name       = aws_s3_bucket.mail.id
+    object_key_prefix = "sent-archive/"
+    position          = 1
+  }
+}
