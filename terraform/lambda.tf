@@ -89,3 +89,13 @@ resource "aws_lambda_function" "mail_delivery" {
     ]
   }
 }
+
+import {
+  to = aws_cloudwatch_log_group.mail_delivery
+  id = "/aws/lambda/mail-delivery"
+}
+
+resource "aws_cloudwatch_log_group" "mail_delivery" {
+  name              = "/aws/lambda/${aws_lambda_function.mail_delivery.function_name}"
+  retention_in_days = 14
+}
