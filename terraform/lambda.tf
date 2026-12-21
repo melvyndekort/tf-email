@@ -46,6 +46,7 @@ resource "aws_iam_role_policy" "mail_delivery" {
         Action = [
           "sqs:ReceiveMessage",
           "sqs:DeleteMessage",
+          "sqs:ChangeMessageVisibility",
           "sqs:GetQueueAttributes",
         ]
         Resource = aws_sqs_queue.mail_delivery.arn

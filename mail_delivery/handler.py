@@ -16,6 +16,13 @@ KEY_PARAM = "/email/delivery/client-key"
 CERT_PATH = "/tmp/client.pem"
 KEY_PATH = "/tmp/client.key"
 
+# Retry delay in minutes after the 1st, 2nd, ... failed delivery (about 6 hours
+# in total). Once exhausted the queue's default visibility timeout applies and
+# maxReceiveCount then moves the message to the dead-letter queue.
+BACKOFF_MINUTES = (5, 5, 5, 10, 10, 10, 15, 15, 15, 30, 30, 30, 60, 60, 60)
+
+SQS = None
+
 
 def _s3():
     global S3
@@ -31,6 +38,35 @@ def _ssm():
     return SSM
 
 
+def _sqs():
+    global SQS
+    if SQS is None:
+        SQS = boto3.client("sqs")
+    return SQS
+
+
+def backoff_seconds(receive_count):
+    """Seconds to wait before retrying after the given (1-based) receive, or None."""
+    if 1 <= receive_count <= len(BACKOFF_MINUTES):
+        return BACKOFF_MINUTES[receive_count - 1] * 60
+    return None
+
+
+def schedule_retry(record):
+    """Delay the redelivery of a failed record according to BACKOFF_MINUTES."""
+    delay = backoff_seconds(
+        int(record.get("attributes", {}).get("ApproximateReceiveCount", 0))
+    )
+    if delay is None:
+        return
+    _, _, _, region, account, name = record["eventSourceARN"].split(":")
+    _sqs().change_message_visibility(
+        QueueUrl=f"https://sqs.{region}.amazonaws.com/{account}/{name}",
+        ReceiptHandle=record["receiptHandle"],
+        VisibilityTimeout=delay,
+    )
+
+
 def get_tls_context():
     """Build (and cache for the container's lifetime) the mutual-TLS context.
 
@@ -42,8 +78,12 @@ def get_tls_context():
     if TLS_CONTEXT is not None:
         return TLS_CONTEXT
 
-    cert = _ssm().get_parameter(Name=CERT_PARAM, WithDecryption=True)["Parameter"]["Value"]
-    key = _ssm().get_parameter(Name=KEY_PARAM, WithDecryption=True)["Parameter"]["Value"]
+    cert = _ssm().get_parameter(Name=CERT_PARAM, WithDecryption=True)["Parameter"][
+        "Value"
+    ]
+    key = _ssm().get_parameter(Name=KEY_PARAM, WithDecryption=True)["Parameter"][
+        "Value"
+    ]
     with open(CERT_PATH, "w") as f:
         f.write(cert)
     with open(KEY_PATH, "w") as f:
@@ -74,10 +114,14 @@ def deliver(notification, host, port):
     receipt = notification["receipt"]
 
     if receipt.get("virusVerdict", {}).get("status") == "FAIL":
-        return  # policy: silently drop, see architecture doc §11
+        return  # policy: silently drop infected mail
 
     action = receipt["action"]
-    raw = _s3().get_object(Bucket=action["bucketName"], Key=action["objectKey"])["Body"].read()
+    raw = (
+        _s3()
+        .get_object(Bucket=action["bucketName"], Key=action["objectKey"])["Body"]
+        .read()
+    )
 
     with smtplib.SMTP(host, port, timeout=20) as smtp:
         smtp.starttls(context=get_tls_context())
@@ -98,5 +142,11 @@ def lambda_handler(event, context):
         except Exception as e:  # noqa: BLE001 - any failure means "retry this message"
             print(f"delivery failed for {record.get('messageId')}: {e}")
             failures.append({"itemIdentifier": record["messageId"]})
+            try:
+                schedule_retry(record)
+            except Exception as retry_err:  # noqa: BLE001 - fall back to the queue's default delay
+                print(
+                    f"could not schedule backoff for {record.get('messageId')}: {retry_err}"
+                )
 
     return {"batchItemFailures": failures}

@@ -41,7 +41,7 @@ resource "aws_sqs_queue" "mail_delivery" {
 
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.mail_delivery_dlq.arn
-    maxReceiveCount     = 50
+    maxReceiveCount     = 16 # 15 backoff retries (see mail_delivery/handler.py) + the first attempt
   })
 }
 
