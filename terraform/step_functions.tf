@@ -36,10 +36,10 @@ resource "aws_sfn_state_machine" "mail_delivery" {
               }
               Retry = [{
                 ErrorEquals     = ["States.ALL"]
-                IntervalSeconds = 300
+                IntervalSeconds = 30
                 BackoffRate     = 2
                 MaxDelaySeconds = 3600
-                MaxAttempts     = 27
+                MaxAttempts     = 30
               }]
               End = true
             }
