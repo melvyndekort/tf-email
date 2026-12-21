@@ -9,3 +9,15 @@ variable "archive_subdomain" {
   type        = string
   default     = "sent-archive.mdekort.nl"
 }
+
+variable "domain" {
+  description = "Production mail domain"
+  type        = string
+  default     = "mdekort.nl"
+}
+
+variable "delivery_paused" {
+  description = "Stop the delivery pipe so inbound mail is held in SQS (14 days) instead of being delivered"
+  type        = bool
+  default     = false
+}

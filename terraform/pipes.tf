@@ -1,8 +1,9 @@
 resource "aws_pipes_pipe" "mail_delivery" {
-  name     = "mail-delivery"
-  role_arn = aws_iam_role.mail_delivery_pipe.arn
-  source   = aws_sqs_queue.mail_delivery.arn
-  target   = aws_sfn_state_machine.mail_delivery.arn
+  name          = "mail-delivery"
+  role_arn      = aws_iam_role.mail_delivery_pipe.arn
+  source        = aws_sqs_queue.mail_delivery.arn
+  target        = aws_sfn_state_machine.mail_delivery.arn
+  desired_state = var.delivery_paused ? "STOPPED" : "RUNNING"
 
   source_parameters {
     sqs_queue_parameters {
