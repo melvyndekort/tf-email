@@ -35,3 +35,19 @@ resource "aws_ses_receipt_rule" "sent_archive" {
     position          = 1
   }
 }
+
+resource "aws_ses_receipt_rule" "family" {
+  name          = "family"
+  rule_set_name = aws_ses_receipt_rule_set.main.rule_set_name
+  after         = aws_ses_receipt_rule.sent_archive.name
+  recipients    = [var.domain]
+  enabled       = true
+  scan_enabled  = true
+
+  s3_action {
+    bucket_name       = aws_s3_bucket.mail.id
+    object_key_prefix = "inbound/"
+    topic_arn         = aws_sns_topic.mail_delivery.arn
+    position          = 1
+  }
+}

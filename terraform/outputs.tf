@@ -29,3 +29,13 @@ output "archive_domain_verification_token" {
   description = "TXT record value for _amazonses.<archive_subdomain> domain verification"
   value       = aws_ses_domain_identity.archive.verification_token
 }
+
+output "domain_verification_token" {
+  description = "TXT record value for _amazonses.<domain> domain verification"
+  value       = aws_ses_domain_identity.production.verification_token
+}
+
+output "domain_dkim_tokens" {
+  description = "The 3 DKIM tokens for the production domain"
+  value       = aws_ses_domain_dkim.production.dkim_tokens
+}
