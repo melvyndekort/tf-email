@@ -41,8 +41,6 @@ resource "aws_s3_bucket_lifecycle_configuration" "mail" {
       days = 365
     }
 
-    # The bucket is versioned: without this, expiry would only add a delete
-    # marker and the data itself would be kept.
     noncurrent_version_expiration {
       noncurrent_days = 1
     }
