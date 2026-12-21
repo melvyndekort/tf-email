@@ -1,5 +1,6 @@
 """Tests for the delivery Lambda's relay behavior."""
 
+import importlib
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -97,3 +98,29 @@ def test_aws_clients_are_cached(name):
         assert factory() is factory()
     client.assert_called_once_with(name)
     factory.cache_clear()
+
+
+@pytest.mark.parametrize("function_name, fetches", [("mail-delivery", 2), (None, 0)])
+def test_tls_context_is_built_during_init_only_in_lambda(
+    monkeypatch, function_name, fetches
+):
+    """Importing the module inside Lambda loads the certificate; elsewhere it does not."""
+    if function_name:
+        monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", function_name)
+    else:
+        monkeypatch.delenv("AWS_LAMBDA_FUNCTION_NAME", raising=False)
+
+    with (
+        patch("boto3.client") as client,
+        patch("ssl.create_default_context"),
+        patch("builtins.open", MagicMock()),
+    ):
+        client.return_value.get_parameter.return_value = {
+            "Parameter": {"Value": "dummy"}
+        }
+        importlib.reload(handler)
+
+        assert client.return_value.get_parameter.call_count == fetches
+
+    monkeypatch.delenv("AWS_LAMBDA_FUNCTION_NAME", raising=False)
+    importlib.reload(handler)
