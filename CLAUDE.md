@@ -14,14 +14,30 @@ Full design: `Tech/Homelab/planning/family-email-architecture.md` in the Obsidia
 
 ## Current status
 
-Bootstrap only: SES domain identity + DKIM for `test.mdekort.nl`, so the AWS Support case for
-SES production access has a verified identity to point at. The production `mdekort.nl` identity,
-receipt rule set, S3/SNS/SQS and delivery Lambda come in later PRs, proven against the test
-subdomain first (architecture doc §12).
+Inbound and outbound are built and proven on `test.mdekort.nl`; the production `mdekort.nl`
+identity and receipt rule are live. The MX still points to Cloudflare Email Routing until cutover.
+Plan and next steps: `Tech/Homelab/planning/family-email-cutover.md` in the Obsidian vault
+(phase two moves everything from `email-infra`, including DNS, into this repo).
+
+## Mail flow
+
+SES → S3 + SNS → SQS → EventBridge Pipes → Step Functions → Lambda → SMTP with client
+certificate → Postfix `:2525` on `compute-1`.
 
 ## Repository Structure
 
-- `terraform/` — SES, S3, SNS/SQS, delivery Lambda, IAM (grows over the migration)
+- `terraform/` — SES, S3, SNS/SQS, pipe, state machine, Lambda, alarms, IAM, SSM secrets
+- `mail_delivery/` — Lambda handler: fetches one message from S3 and relays it over SMTP
+- `tests/` — pytest suite (coverage gate 80%)
+
+## Operations
+
+- `delivery_paused = true` stops the pipe; inbound mail waits in SQS (14 days).
+- Failed deliveries retry for about 24 hours, then go to `mail-delivery-dlq`. Redrive to the
+  `mail-delivery` queue as custom destination.
+- Alarms `mail-delivery-errors` and `mail-delivery-dead-letters` notify through ntfy.
+- Creating a receipt rule makes SES send a setup notification to `recipient@example.com`, which
+  Postfix rejects. Stop that state machine execution, or delete the dead letter afterwards.
 
 ## Terraform Details
 
@@ -37,6 +53,6 @@ subdomain first (architecture doc §12).
   `accounts/email/`)
 - `tf-github` — registers this repo and its `AWS_ROLE_ARN`/`AWS_PLAN_ROLE_ARN` secrets
   (`terraform/repos/tf-email.yaml`, `terraform/github-oidc-roles.tf`)
-- `tf-cloudflare` — DNS records for domain verification/DKIM (`terraform/dns_mdekort_nl.tf`)
-- `email-infra` — the current Cloudflare Email Routing setup for `mdekort.nl`/`melvyn.dev`/
-  `dekort.dev`; `mdekort.nl`'s entries there get removed at cutover (architecture doc §12 step 8)
+- `tf-cloudflare` — DNS records for verification/DKIM (`terraform/dns_mdekort_nl_ses*.tf`)
+- `homelab` — mail server (`compute-1/email.yml`)
+- `email-infra` — current Cloudflare Email Routing and DMARC reporting; retired in phase two
