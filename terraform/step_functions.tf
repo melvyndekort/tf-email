@@ -12,12 +12,12 @@ resource "aws_sfn_state_machine" "mail_delivery" {
           StartAt = "Parse"
           States = {
             Parse = {
-              Type = "Pass"
+              Type   = "Pass"
+              Output = "{% $parse($parse($states.input[0].body).Message) %}"
               Assign = {
                 message = "{% $parse($parse($states.input[0].body).Message) %}"
               }
-              Output = "{% $message %}"
-              Next   = "CheckSetupNotification"
+              Next = "CheckSetupNotification"
             }
             CheckSetupNotification = {
               Type = "Choice"
