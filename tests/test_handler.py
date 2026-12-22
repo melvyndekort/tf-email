@@ -1,6 +1,7 @@
 """Tests for the delivery Lambda's relay behavior."""
 
 import importlib
+import smtplib
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -52,13 +53,64 @@ def test_delivers_mail_from_s3_over_starttls(relay):
     )
 
 
-def test_refused_recipients_raise(relay):
-    """Any refused recipient raises so Step Functions retries."""
+def test_refused_recipient_5xx_is_permanent(relay):
+    """A 5xx refusal raises PermanentDeliveryError (no point retrying)."""
     _, _, smtp = relay
     session = smtp.return_value.__enter__.return_value
     session.sendmail.return_value = {"melvyn@mdekort.nl": (550, b"unknown user")}
 
-    with pytest.raises(RuntimeError, match="refused"):
+    with pytest.raises(handler.PermanentDeliveryError, match="refused"):
+        lambda_handler(ses_notification(), {})
+
+
+def test_refused_recipient_4xx_is_transient(relay):
+    """A 4xx refusal raises TransientDeliveryError (Step Functions will retry)."""
+    _, _, smtp = relay
+    session = smtp.return_value.__enter__.return_value
+    session.sendmail.return_value = {"melvyn@mdekort.nl": (450, b"mailbox busy")}
+
+    with pytest.raises(handler.TransientDeliveryError, match="refused"):
+        lambda_handler(ses_notification(), {})
+
+
+def test_sendmail_raising_smtprecipientsrefused_5xx_is_permanent(relay):
+    """smtplib raising SMTPRecipientsRefused directly (all refused) is classified too."""
+    _, _, smtp = relay
+    session = smtp.return_value.__enter__.return_value
+    session.sendmail.side_effect = smtplib.SMTPRecipientsRefused(
+        {"melvyn@mdekort.nl": (554, b"relay access denied")}
+    )
+
+    with pytest.raises(handler.PermanentDeliveryError):
+        lambda_handler(ses_notification(), {})
+
+
+def test_connection_error_is_transient(relay):
+    """A connection-level failure raises TransientDeliveryError."""
+    _, _, smtp = relay
+    smtp.side_effect = OSError("connection refused")
+
+    with pytest.raises(handler.TransientDeliveryError):
+        lambda_handler(ses_notification(), {})
+
+
+def test_smtp_response_exception_5xx_is_permanent(relay):
+    """A bare SMTPResponseException (e.g. during STARTTLS) is classified by code."""
+    _, _, smtp = relay
+    session = smtp.return_value.__enter__.return_value
+    session.starttls.side_effect = smtplib.SMTPResponseException(530, b"must issue a STARTTLS")
+
+    with pytest.raises(handler.PermanentDeliveryError):
+        lambda_handler(ses_notification(), {})
+
+
+def test_smtp_response_exception_4xx_is_transient(relay):
+    """A bare SMTPResponseException with a 4xx code is transient."""
+    _, _, smtp = relay
+    session = smtp.return_value.__enter__.return_value
+    session.starttls.side_effect = smtplib.SMTPResponseException(451, b"temporary failure")
+
+    with pytest.raises(handler.TransientDeliveryError):
         lambda_handler(ses_notification(), {})
 
 

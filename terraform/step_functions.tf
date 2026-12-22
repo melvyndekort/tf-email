@@ -12,8 +12,11 @@ resource "aws_sfn_state_machine" "mail_delivery" {
           StartAt = "Parse"
           States = {
             Parse = {
-              Type   = "Pass"
-              Output = "{% $parse($parse($states.input[0].body).Message) %}"
+              Type = "Pass"
+              Assign = {
+                message = "{% $parse($parse($states.input[0].body).Message) %}"
+              }
+              Output = "{% $message %}"
               Next   = "CheckSetupNotification"
             }
             CheckSetupNotification = {
@@ -39,19 +42,46 @@ resource "aws_sfn_state_machine" "mail_delivery" {
               Type = "Succeed"
             }
             Deliver = {
-              Type     = "Task"
-              Resource = "arn:aws:states:::lambda:invoke"
+              Type           = "Task"
+              Resource       = "arn:aws:states:::lambda:invoke"
+              TimeoutSeconds = 35
               Arguments = {
                 FunctionName = aws_lambda_function.mail_delivery.arn
-                Payload      = "{% $states.input %}"
+                Payload      = "{% $message %}"
               }
               Retry = [{
-                ErrorEquals     = ["States.ALL"]
+                ErrorEquals = [
+                  "TransientDeliveryError",
+                  "Lambda.ServiceException",
+                  "Lambda.AWSLambdaException",
+                  "Lambda.SdkClientException",
+                  "Lambda.TooManyRequestsException",
+                  "States.Timeout",
+                ]
                 IntervalSeconds = 30
                 BackoffRate     = 2
                 MaxDelaySeconds = 3600
                 MaxAttempts     = 30
               }]
+              Next = "MarkProcessed"
+            }
+            MarkProcessed = {
+              Type     = "Task"
+              Resource = "arn:aws:states:::aws-sdk:s3:copyObject"
+              Arguments = {
+                Bucket     = "{% $message.receipt.action.bucketName %}"
+                Key        = "{% 'processed/' & $substringAfter($message.receipt.action.objectKey, 'inbound/') %}"
+                CopySource = "{% $message.receipt.action.bucketName & '/' & $message.receipt.action.objectKey %}"
+              }
+              Next = "DeleteProcessedInbound"
+            }
+            DeleteProcessedInbound = {
+              Type     = "Task"
+              Resource = "arn:aws:states:::aws-sdk:s3:deleteObject"
+              Arguments = {
+                Bucket = "{% $message.receipt.action.bucketName %}"
+                Key    = "{% $message.receipt.action.objectKey %}"
+              }
               End = true
             }
           }
@@ -69,6 +99,25 @@ resource "aws_sfn_state_machine" "mail_delivery" {
         Arguments = {
           QueueUrl    = aws_sqs_queue.mail_delivery_dlq.url
           MessageBody = "{% $states.input[0].body %}"
+        }
+        Next = "MarkFailed"
+      }
+      MarkFailed = {
+        Type     = "Task"
+        Resource = "arn:aws:states:::aws-sdk:s3:copyObject"
+        Arguments = {
+          Bucket     = "{% $message.receipt.action.bucketName %}"
+          Key        = "{% 'failed/' & $substringAfter($message.receipt.action.objectKey, 'inbound/') %}"
+          CopySource = "{% $message.receipt.action.bucketName & '/' & $message.receipt.action.objectKey %}"
+        }
+        Next = "DeleteFailedInbound"
+      }
+      DeleteFailedInbound = {
+        Type     = "Task"
+        Resource = "arn:aws:states:::aws-sdk:s3:deleteObject"
+        Arguments = {
+          Bucket = "{% $message.receipt.action.bucketName %}"
+          Key    = "{% $message.receipt.action.objectKey %}"
         }
         Next = "Failed"
       }
@@ -108,6 +157,19 @@ resource "aws_iam_role_policy" "mail_delivery_sfn" {
         Effect   = "Allow"
         Action   = ["sqs:SendMessage"]
         Resource = aws_sqs_queue.mail_delivery_dlq.arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:DeleteObject"]
+        Resource = "${aws_s3_bucket.mail.arn}/inbound/*"
+      },
+      {
+        Effect = "Allow"
+        Action = ["s3:PutObject"]
+        Resource = [
+          "${aws_s3_bucket.mail.arn}/processed/*",
+          "${aws_s3_bucket.mail.arn}/failed/*",
+        ]
       },
     ]
   })
