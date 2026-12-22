@@ -45,6 +45,25 @@ if os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
     get_tls_context()
 
 
+class PermanentDeliveryError(Exception):
+    """A recipient or the server permanently rejected the mail (5xx).
+
+    Retrying would not help; Step Functions is configured to skip its retry
+    loop for this error and dead-letter immediately.
+    """
+
+
+class TransientDeliveryError(Exception):
+    """A temporary failure (4xx, connection error); retrying may succeed."""
+
+
+def _raise_for_refused(refused):
+    """Raise Permanent/TransientDeliveryError based on the refusal codes."""
+    if all(500 <= code < 600 for code, _ in refused.values()):
+        raise PermanentDeliveryError(f"recipients refused: {refused}")
+    raise TransientDeliveryError(f"recipients refused: {refused}")
+
+
 def lambda_handler(event, _context):
     """Deliver the mail described by an SES notification. Raises on any failure."""
     receipt = event["receipt"]
@@ -57,8 +76,18 @@ def lambda_handler(event, _context):
 
     host = os.environ.get("RELAY_HOST", "smtp.mdekort.nl")
     port = int(os.environ.get("RELAY_PORT", "2525"))
-    with smtplib.SMTP(host, port, timeout=20) as smtp:
-        smtp.starttls(context=get_tls_context())
-        refused = smtp.sendmail(event["mail"]["source"], receipt["recipients"], raw)
+    try:
+        with smtplib.SMTP(host, port, timeout=20) as smtp:
+            smtp.starttls(context=get_tls_context())
+            refused = smtp.sendmail(event["mail"]["source"], receipt["recipients"], raw)
+    except smtplib.SMTPRecipientsRefused as exc:
+        _raise_for_refused(exc.recipients)
+    except smtplib.SMTPResponseException as exc:
+        if 500 <= exc.smtp_code < 600:
+            raise PermanentDeliveryError(str(exc)) from exc
+        raise TransientDeliveryError(str(exc)) from exc
+    except (smtplib.SMTPException, OSError) as exc:
+        raise TransientDeliveryError(str(exc)) from exc
+
     if refused:
-        raise RuntimeError(f"recipients refused: {refused}")
+        _raise_for_refused(refused)
