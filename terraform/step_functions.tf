@@ -14,7 +14,18 @@ resource "aws_sfn_state_machine" "mail_delivery" {
             Parse = {
               Type   = "Pass"
               Output = "{% $parse($parse($states.input[0].body).Message) %}"
-              Next   = "CheckVirus"
+              Next   = "CheckSetupNotification"
+            }
+            CheckSetupNotification = {
+              Type = "Choice"
+              Choices = [{
+                Condition = "{% $states.input.mail.messageId = 'AMAZON_SES_SETUP_NOTIFICATION' %}"
+                Next      = "DropSetupNotification"
+              }]
+              Default = "CheckVirus"
+            }
+            DropSetupNotification = {
+              Type = "Succeed"
             }
             CheckVirus = {
               Type = "Choice"
