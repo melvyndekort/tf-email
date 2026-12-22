@@ -36,8 +36,10 @@ certificate → Postfix `:2525` on `compute-1`.
 - Failed deliveries retry for about 24 hours, then go to `mail-delivery-dlq`. Redrive to the
   `mail-delivery` queue as custom destination.
 - Alarms `mail-delivery-errors` and `mail-delivery-dead-letters` notify through ntfy.
-- Creating a receipt rule makes SES send a setup notification to `recipient@example.com`, which
-  Postfix rejects. Stop that state machine execution, or delete the dead letter afterwards.
+- Creating a receipt rule makes SES send a setup notification to `recipient@example.com`
+  (`mail.messageId = "AMAZON_SES_SETUP_NOTIFICATION"`). The state machine's
+  `CheckSetupNotification` state detects it right after `Parse` and routes it to `DropSetupNotification`
+  (Succeed) without ever invoking the delivery Lambda or Postfix.
 
 ## Terraform Details
 
