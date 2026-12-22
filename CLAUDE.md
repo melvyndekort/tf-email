@@ -33,13 +33,27 @@ certificate → Postfix `:2525` on `compute-1`.
 ## Operations
 
 - `delivery_paused = true` stops the pipe; inbound mail waits in SQS (14 days).
-- Failed deliveries retry for about 24 hours, then go to `mail-delivery-dlq`. Redrive to the
-  `mail-delivery` queue as custom destination.
+- Delivery failures are classified by the Lambda: `PermanentDeliveryError` (5xx) skips retries and dead-letters within seconds; `TransientDeliveryError` (4xx/connection) retries with backoff for about 24 hours before dead-lettering.
+- S3 object lifecycle by outcome: `inbound/` (still in flight, 365d) → `processed/` (delivered, 90d) on success, `dropped/` (30d) for setup-notification/virus drops, or `failed/` (365d) once dead-lettered. All the move/delete tasks and the dead-letter SQS send retry a few times against transient S3/SQS errors, so a brief blip can't wrongly dead-letter an already-delivered message.
+- Redrive from `mail-delivery-dlq` to `mail-delivery` as custom destination; the matching S3 object is under `failed/` by then, not `inbound/`.
 - Alarms `mail-delivery-errors` and `mail-delivery-dead-letters` notify through ntfy.
 - Creating a receipt rule makes SES send a setup notification to `recipient@example.com`
   (`mail.messageId = "AMAZON_SES_SETUP_NOTIFICATION"`). The state machine's
-  `CheckSetupNotification` state detects it right after `Parse` and routes it to `DropSetupNotification`
-  (Succeed) without ever invoking the delivery Lambda or Postfix.
+  `CheckSetupNotification` state detects it right after `Parse` and routes it to the shared
+  `MarkDropped`/`Dropped` path (object moves to `dropped/`) without ever invoking the delivery
+  Lambda or Postfix.
+- **Local testing before pushing a state-machine/pipeline change:** run a real [AWS
+  Emulator](https://github.com/aws/aws-emulator) instance and apply this repo's actual,
+  unmodified `s3.tf`/`sns_sqs.tf`/`pipes.tf`/`step_functions.tf`/`lambda.tf`/`iam.tf`/`ssm.tf`
+  against it (local backend, provider `endpoints` block pointed at the emulator's port, skip
+  `ses.tf`/`ses_receiving.tf`/`monitoring.tf`/`outputs.tf` and override `secrets.tf` with a
+  dummy `local.secrets`) — this is a real `terraform apply`, not just `validate`, so it exercises
+  the actual ASL. Deploy a small stub Lambda that reuses the real `PermanentDeliveryError`/
+  `TransientDeliveryError` class names, then drive scenarios with real `aws stepfunctions
+  start-execution` calls (success, setup-notification, virus, permanent failure, transient
+  failure, malformed body). This caught two real JSONata bugs (`Output` evaluated before
+  `Assign` in the same state; `Assign`-scoped variables invisible outside their `Parallel`
+  branch) before either ever reached production.
 
 ## Terraform Details
 
