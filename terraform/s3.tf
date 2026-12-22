@@ -32,17 +32,78 @@ resource "aws_s3_bucket_lifecycle_configuration" "mail" {
   bucket = aws_s3_bucket.mail.id
 
   rule {
-    id     = "expire-all"
+    id     = "expire-noncurrent-versions"
     status = "Enabled"
 
     filter {}
 
+    noncurrent_version_expiration {
+      noncurrent_days = 1
+    }
+  }
+
+  rule {
+    id     = "expire-processed"
+    status = "Enabled"
+
+    filter {
+      prefix = "processed/"
+    }
+
+    expiration {
+      days = 90
+    }
+  }
+
+  rule {
+    id     = "expire-dropped"
+    status = "Enabled"
+
+    filter {
+      prefix = "dropped/"
+    }
+
+    expiration {
+      days = 30
+    }
+  }
+
+  rule {
+    id     = "expire-failed"
+    status = "Enabled"
+
+    filter {
+      prefix = "failed/"
+    }
+
     expiration {
       days = 365
     }
+  }
 
-    noncurrent_version_expiration {
-      noncurrent_days = 1
+  rule {
+    id     = "expire-inbound"
+    status = "Enabled"
+
+    filter {
+      prefix = "inbound/"
+    }
+
+    expiration {
+      days = 365
+    }
+  }
+
+  rule {
+    id     = "expire-sent-archive"
+    status = "Enabled"
+
+    filter {
+      prefix = "sent-archive/"
+    }
+
+    expiration {
+      days = 365
     }
   }
 }

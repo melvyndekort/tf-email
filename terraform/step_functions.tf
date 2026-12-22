@@ -23,22 +23,50 @@ resource "aws_sfn_state_machine" "mail_delivery" {
               Type = "Choice"
               Choices = [{
                 Condition = "{% $states.input.mail.messageId = 'AMAZON_SES_SETUP_NOTIFICATION' %}"
-                Next      = "DropSetupNotification"
+                Next      = "MarkDropped"
               }]
               Default = "CheckVirus"
-            }
-            DropSetupNotification = {
-              Type = "Succeed"
             }
             CheckVirus = {
               Type = "Choice"
               Choices = [{
                 Condition = "{% $states.input.receipt.virusVerdict.status = 'FAIL' %}"
-                Next      = "DropInfected"
+                Next      = "MarkDropped"
               }]
               Default = "Deliver"
             }
-            DropInfected = {
+            MarkDropped = {
+              Type     = "Task"
+              Resource = "arn:aws:states:::aws-sdk:s3:copyObject"
+              Arguments = {
+                Bucket     = "{% $message.receipt.action.bucketName %}"
+                Key        = "{% 'dropped/' & $substringAfter($message.receipt.action.objectKey, 'inbound/') %}"
+                CopySource = "{% $message.receipt.action.bucketName & '/' & $message.receipt.action.objectKey %}"
+              }
+              Retry = [{
+                ErrorEquals     = ["States.ALL"]
+                IntervalSeconds = 2
+                BackoffRate     = 2
+                MaxAttempts     = 3
+              }]
+              Next = "DeleteDroppedInbound"
+            }
+            DeleteDroppedInbound = {
+              Type     = "Task"
+              Resource = "arn:aws:states:::aws-sdk:s3:deleteObject"
+              Arguments = {
+                Bucket = "{% $message.receipt.action.bucketName %}"
+                Key    = "{% $message.receipt.action.objectKey %}"
+              }
+              Retry = [{
+                ErrorEquals     = ["States.ALL"]
+                IntervalSeconds = 2
+                BackoffRate     = 2
+                MaxAttempts     = 3
+              }]
+              Next = "Dropped"
+            }
+            Dropped = {
               Type = "Succeed"
             }
             Deliver = {
@@ -73,6 +101,12 @@ resource "aws_sfn_state_machine" "mail_delivery" {
                 Key        = "{% 'processed/' & $substringAfter($message.receipt.action.objectKey, 'inbound/') %}"
                 CopySource = "{% $message.receipt.action.bucketName & '/' & $message.receipt.action.objectKey %}"
               }
+              Retry = [{
+                ErrorEquals     = ["States.ALL"]
+                IntervalSeconds = 2
+                BackoffRate     = 2
+                MaxAttempts     = 3
+              }]
               Next = "DeleteProcessedInbound"
             }
             DeleteProcessedInbound = {
@@ -82,6 +116,12 @@ resource "aws_sfn_state_machine" "mail_delivery" {
                 Bucket = "{% $message.receipt.action.bucketName %}"
                 Key    = "{% $message.receipt.action.objectKey %}"
               }
+              Retry = [{
+                ErrorEquals     = ["States.ALL"]
+                IntervalSeconds = 2
+                BackoffRate     = 2
+                MaxAttempts     = 3
+              }]
               End = true
             }
           }
@@ -96,29 +136,49 @@ resource "aws_sfn_state_machine" "mail_delivery" {
       DeadLetter = {
         Type     = "Task"
         Resource = "arn:aws:states:::sqs:sendMessage"
+        Output   = "{% $states.input %}"
         Arguments = {
           QueueUrl    = aws_sqs_queue.mail_delivery_dlq.url
           MessageBody = "{% $states.input[0].body %}"
         }
+        Retry = [{
+          ErrorEquals     = ["States.ALL"]
+          IntervalSeconds = 2
+          BackoffRate     = 2
+          MaxAttempts     = 3
+        }]
         Next = "MarkFailed"
       }
       MarkFailed = {
         Type     = "Task"
         Resource = "arn:aws:states:::aws-sdk:s3:copyObject"
+        Output   = "{% $states.input %}"
         Arguments = {
-          Bucket     = "{% $message.receipt.action.bucketName %}"
-          Key        = "{% 'failed/' & $substringAfter($message.receipt.action.objectKey, 'inbound/') %}"
-          CopySource = "{% $message.receipt.action.bucketName & '/' & $message.receipt.action.objectKey %}"
+          Bucket     = "{% $parse($parse($states.input[0].body).Message).receipt.action.bucketName %}"
+          Key        = "{% 'failed/' & $substringAfter($parse($parse($states.input[0].body).Message).receipt.action.objectKey, 'inbound/') %}"
+          CopySource = "{% $parse($parse($states.input[0].body).Message).receipt.action.bucketName & '/' & $parse($parse($states.input[0].body).Message).receipt.action.objectKey %}"
         }
+        Retry = [{
+          ErrorEquals     = ["States.ALL"]
+          IntervalSeconds = 2
+          BackoffRate     = 2
+          MaxAttempts     = 3
+        }]
         Next = "DeleteFailedInbound"
       }
       DeleteFailedInbound = {
         Type     = "Task"
         Resource = "arn:aws:states:::aws-sdk:s3:deleteObject"
         Arguments = {
-          Bucket = "{% $message.receipt.action.bucketName %}"
-          Key    = "{% $message.receipt.action.objectKey %}"
+          Bucket = "{% $parse($parse($states.input[0].body).Message).receipt.action.bucketName %}"
+          Key    = "{% $parse($parse($states.input[0].body).Message).receipt.action.objectKey %}"
         }
+        Retry = [{
+          ErrorEquals     = ["States.ALL"]
+          IntervalSeconds = 2
+          BackoffRate     = 2
+          MaxAttempts     = 3
+        }]
         Next = "Failed"
       }
       Failed = {
@@ -169,6 +229,7 @@ resource "aws_iam_role_policy" "mail_delivery_sfn" {
         Resource = [
           "${aws_s3_bucket.mail.arn}/processed/*",
           "${aws_s3_bucket.mail.arn}/failed/*",
+          "${aws_s3_bucket.mail.arn}/dropped/*",
         ]
       },
     ]
