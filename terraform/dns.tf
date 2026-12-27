@@ -336,3 +336,51 @@ resource "cloudflare_dns_record" "dekort_dev_tls_rpt" {
   }
 }
 
+resource "cloudflare_dns_record" "mdekort_nl_dmarc" {
+  zone_id = data.terraform_remote_state.tf_cloudflare.outputs.mdekort_zone_id
+  name    = "_dmarc"
+  type    = "TXT"
+  ttl     = 300
+  content = "\"v=DMARC1;p=reject;rua=mailto:dmarc@dmarc.mdekort.nl;ruf=mailto:dmarc@dmarc.mdekort.nl;fo=1\""
+
+  lifecycle {
+    ignore_changes = [comment_modified_on, created_on, modified_on, proxiable, tags_modified_on]
+  }
+}
+
+resource "cloudflare_dns_record" "mdekort_nl_dkim_policy" {
+  zone_id = data.terraform_remote_state.tf_cloudflare.outputs.mdekort_zone_id
+  name    = "_domainkey"
+  type    = "TXT"
+  ttl     = 300
+  content = "\"o=-\""
+
+  lifecycle {
+    ignore_changes = [comment_modified_on, created_on, modified_on, proxiable, tags_modified_on]
+  }
+}
+
+resource "cloudflare_dns_record" "mdekort_nl_bimi" {
+  zone_id = data.terraform_remote_state.tf_cloudflare.outputs.mdekort_zone_id
+  name    = "default._bimi"
+  type    = "TXT"
+  ttl     = 300
+  content = "\"v=BIMI1;l=https://mta-sts.mdekort.nl/bimi-mdekort-nl.svg;a=\""
+
+  lifecycle {
+    ignore_changes = [comment_modified_on, created_on, modified_on, proxiable, tags_modified_on]
+  }
+}
+
+resource "cloudflare_dns_record" "mdekort_nl_tls_rpt" {
+  zone_id = data.terraform_remote_state.tf_cloudflare.outputs.mdekort_zone_id
+  name    = "_smtp._tls"
+  type    = "TXT"
+  ttl     = 300
+  content = "\"v=TLSRPTv1; rua=mailto:tlsrpt@dmarc.mdekort.nl;\""
+
+  lifecycle {
+    ignore_changes = [comment_modified_on, created_on, modified_on, proxiable, tags_modified_on]
+  }
+}
+
