@@ -17,13 +17,13 @@ variable "domain" {
 }
 
 variable "melvyn_dev_domain" {
-  description = "Secondary domain, migrating onto this pipeline ahead of the mdekort.nl MX cutover (architecture doc §1.1, cutover doc §4.2 item 19) - aliased to melvyn@mdekort.nl, not its own mailboxes"
+  description = "Secondary mail domain"
   type        = string
   default     = "melvyn.dev"
 }
 
 variable "dekort_dev_domain" {
-  description = "Secondary domain, migrating onto this pipeline ahead of the mdekort.nl MX cutover (architecture doc §1.1, cutover doc §4.2 item 19) - aliased to melvyn@mdekort.nl, not its own mailboxes"
+  description = "Secondary mail domain"
   type        = string
   default     = "dekort.dev"
 }
