@@ -16,6 +16,18 @@ variable "domain" {
   default     = "mdekort.nl"
 }
 
+variable "melvyn_dev_domain" {
+  description = "Secondary mail domain"
+  type        = string
+  default     = "melvyn.dev"
+}
+
+variable "dekort_dev_domain" {
+  description = "Secondary mail domain"
+  type        = string
+  default     = "dekort.dev"
+}
+
 variable "delivery_paused" {
   description = "Stop the delivery pipe so inbound mail is held in SQS (14 days) instead of being delivered"
   type        = bool

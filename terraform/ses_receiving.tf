@@ -51,3 +51,35 @@ resource "aws_ses_receipt_rule" "family" {
     position          = 1
   }
 }
+
+resource "aws_ses_receipt_rule" "melvyn_dev" {
+  name          = "melvyn-dev"
+  rule_set_name = aws_ses_receipt_rule_set.main.rule_set_name
+  after         = aws_ses_receipt_rule.family.name
+  recipients    = [var.melvyn_dev_domain]
+  enabled       = true
+  scan_enabled  = true
+
+  s3_action {
+    bucket_name       = aws_s3_bucket.mail.id
+    object_key_prefix = "inbound/"
+    topic_arn         = aws_sns_topic.mail_delivery.arn
+    position          = 1
+  }
+}
+
+resource "aws_ses_receipt_rule" "dekort_dev" {
+  name          = "dekort-dev"
+  rule_set_name = aws_ses_receipt_rule_set.main.rule_set_name
+  after         = aws_ses_receipt_rule.melvyn_dev.name
+  recipients    = [var.dekort_dev_domain]
+  enabled       = true
+  scan_enabled  = true
+
+  s3_action {
+    bucket_name       = aws_s3_bucket.mail.id
+    object_key_prefix = "inbound/"
+    topic_arn         = aws_sns_topic.mail_delivery.arn
+    position          = 1
+  }
+}
