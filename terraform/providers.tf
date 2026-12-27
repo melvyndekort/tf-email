@@ -10,6 +10,10 @@ terraform {
       source  = "hashicorp/archive"
       version = "~> 2.4"
     }
+    cloudflare = {
+      source  = "cloudflare/cloudflare"
+      version = "~> 5.0"
+    }
   }
 
   backend "s3" {
@@ -23,4 +27,18 @@ terraform {
 
 provider "aws" {
   region = "eu-west-1"
+}
+
+provider "cloudflare" {
+  api_token = data.terraform_remote_state.tf_cloudflare.outputs.api_token_tf_email
+}
+
+data "terraform_remote_state" "tf_cloudflare" {
+  backend = "s3"
+
+  config = {
+    bucket = "mdekort-tfstate-075673041815"
+    key    = "tf-cloudflare.tfstate"
+    region = "eu-west-1"
+  }
 }
