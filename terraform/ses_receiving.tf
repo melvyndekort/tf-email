@@ -6,8 +6,8 @@ resource "aws_ses_active_receipt_rule_set" "main" {
   rule_set_name = aws_ses_receipt_rule_set.main.rule_set_name
 }
 
-resource "aws_ses_receipt_rule" "family_test" {
-  name          = "family-test"
+resource "aws_ses_receipt_rule" "mdekort_nl_test" {
+  name          = "mdekort-nl-test"
   rule_set_name = aws_ses_receipt_rule_set.main.rule_set_name
   recipients    = [var.test_subdomain]
   enabled       = true
@@ -24,7 +24,7 @@ resource "aws_ses_receipt_rule" "family_test" {
 resource "aws_ses_receipt_rule" "sent_archive" {
   name          = "sent-archive"
   rule_set_name = aws_ses_receipt_rule_set.main.rule_set_name
-  after         = aws_ses_receipt_rule.family_test.name
+  after         = aws_ses_receipt_rule.mdekort_nl_test.name
   recipients    = [var.archive_subdomain]
   enabled       = true
   scan_enabled  = false
@@ -36,8 +36,8 @@ resource "aws_ses_receipt_rule" "sent_archive" {
   }
 }
 
-resource "aws_ses_receipt_rule" "family" {
-  name          = "family"
+resource "aws_ses_receipt_rule" "mdekort_nl" {
+  name          = "mdekort-nl"
   rule_set_name = aws_ses_receipt_rule_set.main.rule_set_name
   after         = aws_ses_receipt_rule.sent_archive.name
   recipients    = [var.domain]
@@ -55,7 +55,7 @@ resource "aws_ses_receipt_rule" "family" {
 resource "aws_ses_receipt_rule" "melvyn_dev" {
   name          = "melvyn-dev"
   rule_set_name = aws_ses_receipt_rule_set.main.rule_set_name
-  after         = aws_ses_receipt_rule.family.name
+  after         = aws_ses_receipt_rule.mdekort_nl.name
   recipients    = [var.melvyn_dev_domain]
   enabled       = true
   scan_enabled  = true
