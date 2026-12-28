@@ -70,10 +70,12 @@ jobs:
           version: "latest"
       - name: Set up Python
         run: uv python install
+      - name: Install dependencies
+        run: uv sync --all-extras
       - name: Build wheel
         run: uv build
       - name: Install dependencies for Lambda
-        run: uv run pip install --upgrade -t package dist/*.whl
+        run: uv pip install --python .venv/bin/python --target package dist/*.whl
       - name: Package artifact
         run: |
           cd package && zip -qr ../dmarc-processor.zip . -x '*.pyc'
