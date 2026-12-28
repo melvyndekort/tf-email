@@ -40,10 +40,8 @@ jobs:
           if-no-files-found: error
       - name: Build dmarc-processor wheel
         run: uv build
-      - name: Install dmarc-processor dependencies (arm64)
-        run: |
-          uv run pip install --upgrade --platform manylinux2014_aarch64 \
-            --only-binary=":all:" -t package dist/*.whl
+      - name: Install dmarc-processor dependencies
+        run: uv run pip install --upgrade -t package dist/*.whl
       - name: Package dmarc-processor artifact
         run: |
           cd package && zip -qr ../dmarc-processor.zip . -x '*.pyc'

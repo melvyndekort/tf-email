@@ -61,7 +61,6 @@ resource "aws_lambda_function" "dmarc_processor" {
   role          = aws_iam_role.dmarc_processor.arn
   handler       = "dmarc_processor.handler.handler"
   runtime       = "python3.13"
-  architectures = ["arm64"]
   timeout       = 60
   memory_size   = 512
 
