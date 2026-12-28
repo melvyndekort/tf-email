@@ -1,13 +1,3 @@
-moved {
-  from = aws_ses_receipt_rule.family_test
-  to   = aws_ses_receipt_rule.mdekort_nl_test
-}
-
-moved {
-  from = aws_ses_receipt_rule.family
-  to   = aws_ses_receipt_rule.mdekort_nl
-}
-
 resource "aws_ses_receipt_rule_set" "main" {
   rule_set_name = "mail-receiving"
 }
