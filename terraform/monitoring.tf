@@ -26,6 +26,32 @@ resource "aws_cloudwatch_metric_alarm" "mail_delivery_dlq" {
   treat_missing_data  = "notBreaching"
 }
 
+resource "aws_cloudwatch_metric_alarm" "ses_bounce_rate" {
+  alarm_name          = "ses-bounce-rate"
+  alarm_description   = "SES bounce rate is at the level where AWS puts the account under review (5%); sending pauses at 10%"
+  namespace           = "AWS/SES"
+  metric_name         = "Reputation.BounceRate"
+  statistic           = "Maximum"
+  period              = 900
+  evaluation_periods  = 1
+  threshold           = 0.05
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+}
+
+resource "aws_cloudwatch_metric_alarm" "ses_complaint_rate" {
+  alarm_name          = "ses-complaint-rate"
+  alarm_description   = "SES complaint rate is at the level where AWS puts the account under review (0.1%); sending pauses at 0.5%"
+  namespace           = "AWS/SES"
+  metric_name         = "Reputation.ComplaintRate"
+  statistic           = "Maximum"
+  period              = 900
+  evaluation_periods  = 1
+  threshold           = 0.001
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+}
+
 resource "aws_cloudwatch_event_rule" "mail_delivery_alarms" {
   name        = "mail-delivery-alarm-notifications"
   description = "Send mail delivery alarms to the shared notifications topic"
@@ -36,6 +62,8 @@ resource "aws_cloudwatch_event_rule" "mail_delivery_alarms" {
     resources = [
       aws_cloudwatch_metric_alarm.mail_delivery_errors.arn,
       aws_cloudwatch_metric_alarm.mail_delivery_dlq.arn,
+      aws_cloudwatch_metric_alarm.ses_bounce_rate.arn,
+      aws_cloudwatch_metric_alarm.ses_complaint_rate.arn,
     ]
     detail = { state = { value = ["ALARM"] } }
   })
