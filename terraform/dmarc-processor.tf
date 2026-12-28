@@ -69,7 +69,7 @@ resource "aws_lambda_function" "dmarc_processor" {
 
   environment {
     variables = {
-      NTFY_URL = "https://ntfy.mdekort.nl/mail-alerts"
+      NTFY_URL = "https://ntfy.mdekort.nl/aws"
     }
   }
 
