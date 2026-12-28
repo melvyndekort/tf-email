@@ -385,7 +385,6 @@ resource "cloudflare_dns_record" "mdekort_nl_tls_rpt" {
 }
 
 
-# sent-archive is receive-only (BCC archive via S3): declare that it never sends mail
 resource "cloudflare_dns_record" "sent_archive_spf" {
   zone_id = data.terraform_remote_state.tf_cloudflare.outputs.mdekort_zone_id
   name    = var.archive_subdomain
