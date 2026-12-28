@@ -33,3 +33,9 @@ variable "delivery_paused" {
   type        = bool
   default     = false
 }
+
+variable "dmarc_subdomain" {
+  description = "Subdomain used for DMARC aggregate and TLS-RPT report collection"
+  type        = string
+  default     = "dmarc.mdekort.nl"
+}

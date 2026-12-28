@@ -4,7 +4,11 @@ version = "0.1.0"
 description = "Family email platform: SES receiving/sending, delivery Lambda, for mdekort.nl"
 authors = [{name = "Melvyn de Kort", email = "melvyn@mdekort.nl"}]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "boto3>=1.42.88",
+    "requests>=2.33.1",
+    "parsedmarc>=11.3.0",
+]
 
 [project.optional-dependencies]
 dev = [
@@ -16,8 +20,13 @@ dev = [
     "ruff>=0.16.0",
 ]
 
+[tool.pylint.main]
+# cramjam is a compiled Rust extension transitively pulled in by parsedmarc;
+# pylint's static analysis can't introspect its submodules without this.
+extension-pkg-allow-list = ["cramjam"]
+
 [tool.hatch.build.targets.wheel]
-packages = ["mail_delivery"]
+packages = ["mail_delivery", "dmarc_processor"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
