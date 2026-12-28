@@ -52,6 +52,20 @@ resource "aws_cloudwatch_metric_alarm" "ses_complaint_rate" {
   treat_missing_data  = "notBreaching"
 }
 
+resource "aws_cloudwatch_metric_alarm" "dmarc_processor_errors" {
+  alarm_name          = "dmarc-processor-errors"
+  alarm_description   = "The DMARC/TLS-RPT report processor Lambda is failing"
+  namespace           = "AWS/Lambda"
+  metric_name         = "Errors"
+  dimensions          = { FunctionName = aws_lambda_function.dmarc_processor.function_name }
+  statistic           = "Sum"
+  period              = 900
+  evaluation_periods  = 1
+  threshold           = 0
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+}
+
 resource "aws_cloudwatch_event_rule" "mail_delivery_alarms" {
   name        = "mail-delivery-alarm-notifications"
   description = "Send mail delivery alarms to the shared notifications topic"
@@ -64,6 +78,7 @@ resource "aws_cloudwatch_event_rule" "mail_delivery_alarms" {
       aws_cloudwatch_metric_alarm.mail_delivery_dlq.arn,
       aws_cloudwatch_metric_alarm.ses_bounce_rate.arn,
       aws_cloudwatch_metric_alarm.ses_complaint_rate.arn,
+      aws_cloudwatch_metric_alarm.dmarc_processor_errors.arn,
     ]
     detail = { state = { value = ["ALARM"] } }
   })

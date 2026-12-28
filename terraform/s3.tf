@@ -106,6 +106,19 @@ resource "aws_s3_bucket_lifecycle_configuration" "mail" {
       days = 365
     }
   }
+
+  rule {
+    id     = "expire-dmarc"
+    status = "Enabled"
+
+    filter {
+      prefix = "dmarc/"
+    }
+
+    expiration {
+      days = 90
+    }
+  }
 }
 
 resource "aws_s3_bucket_policy" "mail" {

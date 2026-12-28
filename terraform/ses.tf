@@ -33,3 +33,7 @@ resource "aws_ses_domain_identity" "dekort_dev" {
 resource "aws_ses_domain_dkim" "dekort_dev" {
   domain = aws_ses_domain_identity.dekort_dev.domain
 }
+
+resource "aws_ses_domain_identity" "dmarc" {
+  domain = var.dmarc_subdomain
+}
