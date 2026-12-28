@@ -90,6 +90,19 @@ resource "cloudflare_dns_record" "dmarc_ses_verification" {
   }
 }
 
+resource "cloudflare_dns_record" "dmarc_mx" {
+  zone_id  = data.terraform_remote_state.tf_cloudflare.outputs.mdekort_zone_id
+  name     = "dmarc"
+  type     = "MX"
+  ttl      = 300
+  priority = 10
+  content  = "inbound-smtp.eu-west-1.amazonaws.com"
+
+  lifecycle {
+    ignore_changes = [comment_modified_on, created_on, modified_on, proxiable, tags_modified_on]
+  }
+}
+
 resource "cloudflare_dns_record" "melvyn_dev_spf" {
   zone_id = data.terraform_remote_state.tf_cloudflare.outputs.melvyn_dev_zone_id
   name    = "@"
