@@ -21,3 +21,14 @@ variable "dmarc_subdomain" {
   type        = string
   default     = "dmarc.mdekort.nl"
 }
+
+variable "mdekort_inbound" {
+  description = "Where mdekort.nl's inbound mail goes: \"cloudflare\" (Cloudflare Email Routing forwarding to Gmail, the state until the cutover) or \"ses\" (the SES pipeline to Postfix/Dovecot). Flipping it is the cutover's DNS step (family-email-cutover.md); the Email Routing destination addresses are kept either way so a rollback needs no re-verification."
+  type        = string
+  default     = "cloudflare"
+
+  validation {
+    condition     = contains(["cloudflare", "ses"], var.mdekort_inbound)
+    error_message = "mdekort_inbound must be \"cloudflare\" or \"ses\"."
+  }
+}

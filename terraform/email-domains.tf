@@ -2,22 +2,24 @@ locals {
   cloudflare      = data.terraform_remote_state.tf_cloudflare.outputs
   mta_sts_project = "mta-sts-mdekort-nl"
 
-  # mdekort.nl's inbound still goes through Cloudflare Email Routing (forwarding
-  # to the family's Gmail accounts); the SES pipeline for it is built but dormant
-  # (cutover plan, deferred). Its MX and SPF keep that routing and move to SES at
-  # the cutover by dropping the two overrides below.
+  # mdekort.nl's inbound is chosen by var.mdekort_inbound: "cloudflare" keeps
+  # Cloudflare Email Routing (its MX and SPF include, plus the rules in
+  # email-routing.tf); "ses" uses the module defaults (SES MX, SES-only SPF).
+  # Everything else about the SES pipeline for mdekort.nl is always in place.
+  mdekort_cloudflare_inbound = var.mdekort_inbound == "cloudflare"
+
   email_domains = {
     "melvyn.dev" = { zone_id = local.cloudflare.melvyn_dev_zone_id }
     "dekort.dev" = { zone_id = local.cloudflare.dekort_dev_zone_id }
     "mdekort.nl" = {
       zone_id    = local.cloudflare.mdekort_zone_id
       dns_groups = ["verification", "dkim", "mx", "spf", "mail_from", "mta_sts", "dmarc", "dkim_policy", "bimi", "tls_rpt"]
-      mx_records = {
+      mx_records = local.mdekort_cloudflare_inbound ? {
         mx_route1 = { content = "route1.mx.cloudflare.net", priority = 37 }
         mx_route2 = { content = "route2.mx.cloudflare.net", priority = 47 }
         mx_route3 = { content = "route3.mx.cloudflare.net", priority = 2 }
-      }
-      spf = "v=spf1 include:_spf.mx.cloudflare.net include:amazonses.com ~all"
+      } : null
+      spf = local.mdekort_cloudflare_inbound ? "v=spf1 include:_spf.mx.cloudflare.net include:amazonses.com ~all" : null
     }
   }
 }
