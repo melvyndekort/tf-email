@@ -9,17 +9,21 @@ AWS/Terraform engineer.
 ## What This Does
 
 Family email platform for `mdekort.nl` — SES receiving/sending, S3, SNS/SQS and a delivery
-Lambda, plus DMARC/TLS-RPT collection, replacing Cloudflare Email Routing + Gmail "Send mail as"
-(removed by Google, Jan 2027).
+Lambda, plus DMARC/TLS-RPT collection, and the Cloudflare Email Routing and Gmail "Send mail as"
+SMTP users that `mdekort.nl` actually uses today. It was built to replace both when Google planned
+to remove "Send mail as" (Jan 2027); Google withdrew that on 2026-12-16, so the replacement is
+built but dormant for `mdekort.nl`.
 Full design: `Tech/Homelab/planning/family-email-architecture.md` in the Obsidian vault.
 
 ## Current status
 
-Inbound and outbound are built and proven on `test.mdekort.nl`; `melvyn.dev` and `dekort.dev` are
-fully migrated; the production `mdekort.nl` identity and receipt rule are live. The `mdekort.nl` MX
-still points to Cloudflare Email Routing until cutover (it is created by `email-infra`, not here).
-Plan and next steps: `Tech/Homelab/planning/family-email-cutover.md` in the Obsidian vault
-(phase two moves everything from `email-infra`, including DNS, into this repo).
+`mdekort.nl` stays on Gmail: inbound is **Cloudflare Email Routing** (MX `route{1,2,3}.mx.cloudflare.net`,
+`email-routing.tf`, forwarding to each person's Gmail), outbound is Gmail send-as through per-person SES SMTP
+users (`gmail-send-as.tf`; only Melvyn and Karin use them, the kids' accounts cannot). The SES identity and
+receipt rule for `mdekort.nl` are live but no MX points at them. `melvyn.dev` and `dekort.dev` run fully on the
+pipeline. The cutover (flip MX/SPF to SES, drop the Email Routing resources) is **deferred**; the runbook is
+`Tech/Homelab/planning/family-email-cutover.md` in the Obsidian vault. `email-infra` was retired and archived on
+2026-12-29; everything it held lives here.
 
 ## Mail flow
 
@@ -52,7 +56,8 @@ local inside the module. Change a convention for all domains at once, not per do
   records: `verification`, `dkim`, `mx`, `spf`, `mail_from` (also creates the SES MAIL FROM setting),
   `mta_sts` (also the Pages custom domain), `dmarc`, `dkim_policy`, `bimi`, `tls_rpt`.
 - `dns_groups` defaults to all groups. A group that is not listed creates nothing, which is how
-  `mdekort.nl` is in the module while its `mx` and `spf` records still live in `email-infra` (they change with the cutover).
+  `mdekort.nl` lists `mx` and `spf` too, but overrides them (`mx_records`, `spf` in `email-domains.tf`) with the
+  Cloudflare Email Routing MX records and SPF include. Resuming the cutover means dropping those two overrides.
 - The inbound receipt rule and the `<domain>._report._dmarc` authorization records are `for_each`
   resources over the same map in `email-domains.tf`. Rule order does not matter (recipients do not
   overlap), so the rules ignore `after`.
@@ -132,4 +137,4 @@ local inside the module. Change a convention for all domains at once, not per do
   (`terraform/repos/tf-email.yaml`, `terraform/github-oidc-roles.tf`)
 - `tf-cloudflare` — DNS records for verification/DKIM (`terraform/dns_mdekort_nl_ses*.tf`)
 - `homelab` — mail server (`compute-1/email.yml`)
-- `email-infra` — current Cloudflare Email Routing and DMARC reporting; retired in phase two
+- `email-infra` — archived 2026-12-29; its records, routing and SMTP users moved here
