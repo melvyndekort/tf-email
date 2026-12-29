@@ -32,30 +32,30 @@ output "archive_domain_verification_token" {
 
 output "domain_verification_token" {
   description = "TXT record value for _amazonses.<domain> domain verification"
-  value       = aws_ses_domain_identity.production.verification_token
+  value       = module.email_domain["mdekort.nl"].verification_token
 }
 
 output "domain_dkim_tokens" {
   description = "The 3 DKIM tokens for the production domain"
-  value       = aws_ses_domain_dkim.production.dkim_tokens
+  value       = module.email_domain["mdekort.nl"].dkim_tokens
 }
 
 output "melvyn_dev_domain_verification_token" {
   description = "TXT record value for _amazonses.melvyn.dev domain verification"
-  value       = aws_ses_domain_identity.melvyn_dev.verification_token
+  value       = module.email_domain["melvyn.dev"].verification_token
 }
 
 output "melvyn_dev_domain_dkim_tokens" {
   description = "The 3 DKIM tokens for melvyn.dev"
-  value       = aws_ses_domain_dkim.melvyn_dev.dkim_tokens
+  value       = module.email_domain["melvyn.dev"].dkim_tokens
 }
 
 output "dekort_dev_domain_verification_token" {
   description = "TXT record value for _amazonses.dekort.dev domain verification"
-  value       = aws_ses_domain_identity.dekort_dev.verification_token
+  value       = module.email_domain["dekort.dev"].verification_token
 }
 
 output "dekort_dev_domain_dkim_tokens" {
   description = "The 3 DKIM tokens for dekort.dev"
-  value       = aws_ses_domain_dkim.dekort_dev.dkim_tokens
+  value       = module.email_domain["dekort.dev"].dkim_tokens
 }
