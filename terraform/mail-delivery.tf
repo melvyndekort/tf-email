@@ -90,12 +90,19 @@ resource "aws_lambda_function" "mail_delivery" {
   }
 }
 
-import {
-  to = aws_cloudwatch_log_group.mail_delivery
-  id = "/aws/lambda/mail-delivery"
-}
-
 resource "aws_cloudwatch_log_group" "mail_delivery" {
   name              = "/aws/lambda/${aws_lambda_function.mail_delivery.function_name}"
   retention_in_days = 14
+}
+
+resource "aws_ssm_parameter" "delivery_client_cert" {
+  name  = "/email/delivery/client-cert"
+  type  = "SecureString"
+  value = local.secrets.delivery_client_cert
+}
+
+resource "aws_ssm_parameter" "delivery_client_key" {
+  name  = "/email/delivery/client-key"
+  type  = "SecureString"
+  value = local.secrets.delivery_client_key
 }
