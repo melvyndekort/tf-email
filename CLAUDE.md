@@ -9,13 +9,15 @@ AWS/Terraform engineer.
 ## What This Does
 
 Family email platform for `mdekort.nl` — SES receiving/sending, S3, SNS/SQS and a delivery
-Lambda, replacing Cloudflare Email Routing + Gmail "Send mail as" (removed by Google, Jan 2027).
+Lambda, plus DMARC/TLS-RPT collection, replacing Cloudflare Email Routing + Gmail "Send mail as"
+(removed by Google, Jan 2027).
 Full design: `Tech/Homelab/planning/family-email-architecture.md` in the Obsidian vault.
 
 ## Current status
 
-Inbound and outbound are built and proven on `test.mdekort.nl`; the production `mdekort.nl`
-identity and receipt rule are live. The MX still points to Cloudflare Email Routing until cutover.
+Inbound and outbound are built and proven on `test.mdekort.nl`; `melvyn.dev` and `dekort.dev` are
+fully migrated; the production `mdekort.nl` identity and receipt rule are live. The `mdekort.nl` MX
+still points to Cloudflare Email Routing until cutover (it is created by `email-infra`, not here).
 Plan and next steps: `Tech/Homelab/planning/family-email-cutover.md` in the Obsidian vault
 (phase two moves everything from `email-infra`, including DNS, into this repo).
 
@@ -38,6 +40,36 @@ certificate → Postfix `:2525` on `compute-1`.
   `.python-version`), so dependencies, coverage and deploys never mix. `make test` / `make lint`
   loop over `lambdas/*/`.
 
+## Mail domains (`terraform/modules/email_domain`)
+
+`melvyn.dev`, `dekort.dev` and `mdekort.nl` are instances of one module, called with `for_each`
+over `local.email_domains` in `email-domains.tf`. Convention over configuration: the module takes
+only `domain`, `zone_id`, `cloudflare_account_id` and `dns_groups`; everything every domain shares
+(MX host, SPF, MTA-STS project and id, DMARC/TLS-RPT addresses, `mail.<domain>` as MAIL FROM) is a
+local inside the module. Change a convention for all domains at once, not per domain.
+
+- Per domain it manages the SES identity, DKIM and, depending on `dns_groups`, the Cloudflare
+  records: `verification`, `dkim`, `mx`, `spf`, `mail_from` (also creates the SES MAIL FROM setting),
+  `mta_sts` (also the Pages custom domain), `dmarc`, `dkim_policy`, `bimi`, `tls_rpt`.
+- `dns_groups` defaults to all groups. A group that is not listed creates nothing, which is how
+  `mdekort.nl` is in the module while most of its records still live in `email-infra`/`tf-cloudflare`.
+- The inbound receipt rule and the `<domain>._report._dmarc` authorization records are `for_each`
+  resources over the same map in `email-domains.tf`. Rule order does not matter (recipients do not
+  overlap), so the rules ignore `after`.
+- Not in the module: `test.mdekort.nl`, `sent-archive` (`ses.tf`) and `dmarc.mdekort.nl`
+  (`dmarc-collection.tf`) have a different shape.
+- **Migrating a record group for `mdekort.nl`:** (1) in the source repo, a `removed { lifecycle {
+  destroy = false } }` block for those records, applied first; (2) here, add the group to
+  `mdekort.nl`'s `dns_groups` and an `import` block per record into
+  `module.email_domain["mdekort.nl"].cloudflare_dns_record.this["<key>"]` (id `<zone_id>/<record_id>`;
+  keys are the group names, `dkim-0`..`dkim-2`, `mail_from_mx`/`mail_from_spf`,
+  `mta_sts_cname`/`mta_sts_txt`); (3) both plans must show no create or destroy. Importing, not
+  recreating, avoids Cloudflare's duplicate-MX rejection. Check that the module's value matches the
+  live record (e.g. SPF `~all` is the convention; a different `mdekort.nl` value means changing the
+  convention for every domain in a reviewed PR).
+- Moving resources between addresses needs per-instance `moved` blocks and a `0 add, 0 destroy`
+  plan; a plain `git revert` of such a change would destroy and recreate live DNS/SES resources.
+
 ## CI/CD
 
 - Terraform creates each Lambda once with placeholder code and `ignore_changes` on
@@ -56,7 +88,16 @@ certificate → Postfix `:2525` on `compute-1`.
 - Delivery failures are classified by the Lambda: `PermanentDeliveryError` (5xx) skips retries and dead-letters within seconds; `TransientDeliveryError` (4xx/connection) retries with backoff for about 24 hours before dead-lettering.
 - S3 object lifecycle by outcome: `inbound/` (still in flight, 365d) → `processed/` (delivered, 90d) on success, `dropped/` (30d) for setup-notification/virus drops, or `failed/` (365d) once dead-lettered. All the move/delete tasks and the dead-letter SQS send retry a few times against transient S3/SQS errors, so a brief blip can't wrongly dead-letter an already-delivered message.
 - Redrive from `mail-delivery-dlq` to `mail-delivery` as custom destination; the matching S3 object is under `failed/` by then, not `inbound/`.
-- Alarms `mail-delivery-errors` and `mail-delivery-dead-letters` notify through ntfy.
+- Alarms `mail-delivery-errors` and `mail-delivery-dead-letters` notify through ntfy. All alarms
+  (also SES bounce/complaint rate and `dmarc-processor-errors`) go through one EventBridge rule, the
+  `mail-alarms-eventbridge-role` in this account and the shared `aws-notifications` topic.
+  To test the routing without breaking anything, `aws cloudwatch set-alarm-state --alarm-name <alarm>
+  --state-value ALARM` on an alarm that is currently OK (verified 2026-12-29); it resets itself.
+  `mail-delivery-dead-letters` stays in ALARM while the DLQ is non-empty and sends no new
+  notification for further dead letters, so empty the DLQ after handling it.
+- To test the DMARC path, mail a fabricated aggregate report (gzipped XML attachment) to
+  `dmarc@dmarc.mdekort.nl` through the Postfix container on `compute-1`
+  (`sudo docker exec -i mailserver sendmail -i -f <sender> dmarc@dmarc.mdekort.nl`).
 - Creating a receipt rule makes SES send a setup notification to `recipient@example.com`
   (`mail.messageId = "AMAZON_SES_SETUP_NOTIFICATION"`). The state machine's
   `CheckSetupNotification` state detects it right after `Parse` and routes it to the shared
