@@ -100,3 +100,45 @@ import {
   to = module.email_domain["mdekort.nl"].cloudflare_pages_domain.mta_sts[0]
   id = "${local.cloudflare.cloudflare_account_id}/${local.mta_sts_project}/mta-sts.mdekort.nl"
 }
+
+# imap./smtp. point at the home network (Postfix and Dovecot on compute-1);
+# adopted from tf-cloudflare, which dropped them with `removed { destroy = false }`.
+resource "cloudflare_dns_record" "client_access" {
+  for_each = {
+    imap_a    = { name = "imap", type = "A", content = local.cloudflare.home_ipv4 }
+    imap_aaaa = { name = "imap", type = "AAAA", content = local.cloudflare.compute1_ipv6 }
+    smtp_a    = { name = "smtp", type = "A", content = local.cloudflare.home_ipv4 }
+    smtp_aaaa = { name = "smtp", type = "AAAA", content = local.cloudflare.compute1_ipv6 }
+  }
+
+  zone_id = local.cloudflare.mdekort_zone_id
+  name    = each.value.name
+  type    = each.value.type
+  content = each.value.content
+  ttl     = 300
+  proxied = false
+
+  lifecycle {
+    ignore_changes = [comment_modified_on, created_on, modified_on, proxiable, tags_modified_on]
+  }
+}
+
+import {
+  to = cloudflare_dns_record.client_access["imap_a"]
+  id = "${local.cloudflare.mdekort_zone_id}/5645bc36c81f815752c93ba706a7ccfd"
+}
+
+import {
+  to = cloudflare_dns_record.client_access["imap_aaaa"]
+  id = "${local.cloudflare.mdekort_zone_id}/be59d385b7e60ab6a01b7ffcd847be8b"
+}
+
+import {
+  to = cloudflare_dns_record.client_access["smtp_a"]
+  id = "${local.cloudflare.mdekort_zone_id}/807f2bb890800bc9c9efff183dbc6f62"
+}
+
+import {
+  to = cloudflare_dns_record.client_access["smtp_aaaa"]
+  id = "${local.cloudflare.mdekort_zone_id}/7cb5eabc2398c6f4c66d55301236c587"
+}
