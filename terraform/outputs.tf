@@ -9,3 +9,14 @@ output "postfix_smtp_password" {
   value       = aws_iam_access_key.postfix_smtp.ses_smtp_password_v4
   sensitive   = true
 }
+
+output "gmail_send_as_credentials" {
+  description = "Gmail 'Send mail as' SMTP credentials per family member: server email-smtp.eu-west-1.amazonaws.com, port 587 (TLS), username and SES SMTP v4 password. Read with `terraform output -json gmail_send_as_credentials`, enter once in Gmail (Settings > Accounts > Send mail as > edit info), then no need to read again until rotation."
+  sensitive   = true
+  value = {
+    for name, key in aws_iam_access_key.gmail_send_as : name => {
+      username = key.id
+      password = key.ses_smtp_password_v4
+    }
+  }
+}
