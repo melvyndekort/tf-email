@@ -31,7 +31,9 @@ def _ssm():
 
 @cache
 def _ntfy_token():
-    return _ssm().get_parameter(Name=NTFY_TOKEN_PARAM, WithDecryption=True)["Parameter"]["Value"]
+    return _ssm().get_parameter(Name=NTFY_TOKEN_PARAM, WithDecryption=True)[
+        "Parameter"
+    ]["Value"]
 
 
 def _notify(title, message):

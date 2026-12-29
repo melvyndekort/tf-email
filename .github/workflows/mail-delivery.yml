@@ -1,0 +1,25 @@
+name: Deploy mail-delivery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'lambdas/mail_delivery/**'
+      - '.github/workflows/mail-delivery.yml'
+      - '.github/workflows/lambda-apply.yml'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/lambda-apply.yml
+    secrets:
+      AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
+    with:
+      function_name: mail-delivery
+      lambda_dir: lambdas/mail_delivery
+      # boto3 and its dependencies are provided by the Lambda runtime.
+      exclude_packages: boto3 botocore s3transfer jmespath python-dateutil six tzdata urllib3

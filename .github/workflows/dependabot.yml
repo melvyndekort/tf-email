@@ -67,12 +67,25 @@ jobs:
     # above works) don't fire a new push event - GitHub suppresses that to
     # prevent infinite automation loops. workflow_dispatch is exempted from
     # that restriction, so we use it to explicitly kick off the real deploy
-    # once a Terraform PR actually merges (not just closed-without-merging).
-    if: github.event.action == 'closed' && github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'terraform')
+    # for whatever the merged PR touched (Terraform and/or a Lambda).
+    if: github.event.action == 'closed' && github.event.pull_request.merged == true && github.event.pull_request.user.login == 'dependabot[bot]'
     permissions:
       actions: write
+      contents: read
+      pull-requests: read
     steps:
-      - name: Trigger Terraform
-        run: gh workflow run "Deploy Infrastructure" --repo ${{ github.repository }} --ref main
+      - name: Dispatch deploys for the changed paths
+        run: |
+          files=$(gh pr diff "$PR_NUMBER" --repo "$REPO" --name-only)
+          dispatch() {
+            if grep -q "$1" <<<"$files"; then
+              gh workflow run "$2" --repo "$REPO" --ref main
+            fi
+          }
+          dispatch '^terraform/' terraform-apply.yml
+          dispatch '^lambdas/mail_delivery/' mail-delivery.yml
+          dispatch '^lambdas/dmarc_processor/' dmarc-processor.yml
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}

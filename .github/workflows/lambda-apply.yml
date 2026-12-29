@@ -1,0 +1,68 @@
+name: Lambda Apply
+
+on:
+  workflow_call:
+    inputs:
+      function_name:
+        required: true
+        type: string
+      lambda_dir:
+        required: true
+        type: string
+      exclude_packages:
+        description: Space-separated packages the Lambda runtime already provides, left out of the zip
+        required: false
+        type: string
+        default: ''
+    secrets:
+      AWS_ROLE_ARN:
+        required: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ${{ inputs.lambda_dir }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      # The Python version comes from the Lambda's own .python-version, which
+      # must match the runtime in Terraform (compiled wheels are ABI-specific).
+      - run: uv python install
+      - run: uv sync --no-dev
+      - name: Package
+        run: |
+          args=""
+          for pkg in ${{ inputs.exclude_packages }}; do args="$args --no-emit-package $pkg"; done
+          uv export --no-dev --no-hashes --no-emit-project $args -o requirements.txt
+          mkdir package
+          if [ -s requirements.txt ]; then
+            uv pip install --python .venv/bin/python --target package -r requirements.txt
+          fi
+          cp handler.py package/
+          cd package && zip -qr ../lambda.zip . -x '*.pyc'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.function_name }}
+          path: ${{ inputs.lambda_dir }}/lambda.zip
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.function_name }}
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-region: eu-west-1
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+      - run: aws lambda update-function-code --function-name ${{ inputs.function_name }} --zip-file fileb://lambda.zip

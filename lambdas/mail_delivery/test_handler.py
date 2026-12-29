@@ -6,8 +6,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from mail_delivery import handler
-from mail_delivery.handler import lambda_handler
+import handler
+from handler import lambda_handler
 
 
 def ses_notification():
@@ -28,7 +28,7 @@ def relay_fixture():
     body.read.return_value = b"raw mail bytes"
     with (
         patch.object(handler, "_s3") as s3,
-        patch("mail_delivery.handler.get_tls_context") as tls,
+        patch("handler.get_tls_context") as tls,
         patch("smtplib.SMTP") as smtp,
     ):
         s3.return_value.get_object.return_value = {"Body": body}
@@ -98,7 +98,9 @@ def test_smtp_response_exception_5xx_is_permanent(relay):
     """A bare SMTPResponseException (e.g. during STARTTLS) is classified by code."""
     _, _, smtp = relay
     session = smtp.return_value.__enter__.return_value
-    session.starttls.side_effect = smtplib.SMTPResponseException(530, b"must issue a STARTTLS")
+    session.starttls.side_effect = smtplib.SMTPResponseException(
+        530, b"must issue a STARTTLS"
+    )
 
     with pytest.raises(handler.PermanentDeliveryError):
         lambda_handler(ses_notification(), {})
@@ -108,7 +110,9 @@ def test_smtp_response_exception_4xx_is_transient(relay):
     """A bare SMTPResponseException with a 4xx code is transient."""
     _, _, smtp = relay
     session = smtp.return_value.__enter__.return_value
-    session.starttls.side_effect = smtplib.SMTPResponseException(451, b"temporary failure")
+    session.starttls.side_effect = smtplib.SMTPResponseException(
+        451, b"temporary failure"
+    )
 
     with pytest.raises(handler.TransientDeliveryError):
         lambda_handler(ses_notification(), {})

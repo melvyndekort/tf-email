@@ -1,0 +1,23 @@
+[project]
+name = "tf-email-mail-delivery"
+version = "1.0.0"
+description = "Delivery Lambda: fetches one message from S3 and relays it over SMTP"
+requires-python = ">=3.12"
+dependencies = [
+    "boto3>=1.42.88",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.0.3",
+    "pytest-cov>=7.1.0",
+    "pylint>=3.3.0",
+    "ruff>=0.16.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["."]
+omit = ["test_*.py"]

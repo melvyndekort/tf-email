@@ -59,7 +59,7 @@ resource "aws_iam_role_policy" "dmarc_processor" {
 resource "aws_lambda_function" "dmarc_processor" {
   function_name = "dmarc-processor"
   role          = aws_iam_role.dmarc_processor.arn
-  handler       = "dmarc_processor.handler.handler"
+  handler       = "handler.handler"
   runtime       = "python3.13"
   timeout       = 60
   memory_size   = 512

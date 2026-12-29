@@ -1,7 +1,22 @@
-.PHONY := clean decrypt encrypt init validate plan apply
+.PHONY: clean decrypt encrypt init validate plan apply test lint
 
+test:
+	@for dir in lambdas/*/; do \
+		echo "=== Testing $$dir ===" && \
+		(cd $$dir && uv sync -q --all-extras && uv run pytest -q --cov) || exit 1; \
+	done
+
+lint:
+	@for dir in lambdas/*/; do \
+		echo "=== Linting $$dir ===" && \
+		(cd $$dir && uv sync -q --all-extras && uv run ruff check . && uv run ruff format --check . && uv run pylint handler.py test_handler.py) || exit 1; \
+	done
+
+# Everything below talks to AWS and needs a session; test/lint above do not.
+ifneq ($(filter-out test lint,$(or $(MAKECMDGOALS),all)),)
 ifndef AWS_SESSION_TOKEN
   $(error Not logged in, please run 'awsume')
+endif
 endif
 
 clean:

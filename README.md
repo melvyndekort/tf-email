@@ -6,3 +6,5 @@ Outbound: the mail server relays through SES.
 
 See `CLAUDE.md` for status and operations, and `Tech/Homelab/planning/family-email-architecture.md`
 (Obsidian vault) for the full design.
+
+Layout: `terraform/` (infrastructure), `lambdas/<name>/` (one uv project per Lambda, deployed by its own workflow).
