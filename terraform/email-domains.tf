@@ -1,15 +1,16 @@
 locals {
-  cloudflare = data.terraform_remote_state.tf_cloudflare.outputs
+  cloudflare      = data.terraform_remote_state.tf_cloudflare.outputs
+  mta_sts_project = "mta-sts-mdekort-nl"
 
-  # mdekort.nl still has the rest of its records in email-infra/tf-cloudflare
-  # (cutover plan §4.3, §4.4); add each group here, with an import block, as
-  # it moves over.
+  # mdekort.nl still has its MX and SPF (and the Cloudflare Email Routing setup)
+  # in email-infra until the cutover (cutover plan §4.3, §4.4); add each group
+  # here, with an import block, as it moves over.
   email_domains = {
     "melvyn.dev" = { zone_id = local.cloudflare.melvyn_dev_zone_id }
     "dekort.dev" = { zone_id = local.cloudflare.dekort_dev_zone_id }
     "mdekort.nl" = {
       zone_id    = local.cloudflare.mdekort_zone_id
-      dns_groups = ["dmarc", "dkim_policy", "bimi", "tls_rpt"]
+      dns_groups = ["verification", "dkim", "mail_from", "mta_sts", "dmarc", "dkim_policy", "bimi", "tls_rpt"]
     }
   }
 }
@@ -60,4 +61,42 @@ resource "cloudflare_dns_record" "report_auth" {
   lifecycle {
     ignore_changes = [comment_modified_on, created_on, modified_on, proxiable, tags_modified_on]
   }
+}
+
+# Adopted from tf-cloudflare (verification, DKIM) and email-infra (MTA-STS),
+# which dropped them with `removed { destroy = false }`.
+
+import {
+  to = module.email_domain["mdekort.nl"].cloudflare_dns_record.this["verification"]
+  id = "${local.cloudflare.mdekort_zone_id}/f328cdbee9ea704cf75bd228ef48cb9e"
+}
+
+import {
+  to = module.email_domain["mdekort.nl"].cloudflare_dns_record.this["dkim-0"]
+  id = "${local.cloudflare.mdekort_zone_id}/e78fe138307891825469e2249fb64bff"
+}
+
+import {
+  to = module.email_domain["mdekort.nl"].cloudflare_dns_record.this["dkim-1"]
+  id = "${local.cloudflare.mdekort_zone_id}/5d436abdc312927a6fbc0dd8d8441c72"
+}
+
+import {
+  to = module.email_domain["mdekort.nl"].cloudflare_dns_record.this["dkim-2"]
+  id = "${local.cloudflare.mdekort_zone_id}/92ef8c05f702ea712a8d26930dda9dce"
+}
+
+import {
+  to = module.email_domain["mdekort.nl"].cloudflare_dns_record.this["mta_sts_cname"]
+  id = "${local.cloudflare.mdekort_zone_id}/e666393aad6768dbb34d5f7591e16b97"
+}
+
+import {
+  to = module.email_domain["mdekort.nl"].cloudflare_dns_record.this["mta_sts_txt"]
+  id = "${local.cloudflare.mdekort_zone_id}/d9299b1f3453268fe7ca78d0079c94c2"
+}
+
+import {
+  to = module.email_domain["mdekort.nl"].cloudflare_pages_domain.mta_sts[0]
+  id = "${local.cloudflare.cloudflare_account_id}/${local.mta_sts_project}/mta-sts.mdekort.nl"
 }
