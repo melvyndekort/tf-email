@@ -45,7 +45,7 @@ certificate → Postfix `:2525` on `compute-1`.
 `melvyn.dev`, `dekort.dev` and `mdekort.nl` are instances of one module, called with `for_each`
 over `local.email_domains` in `email-domains.tf`. Convention over configuration: the module takes
 only `domain`, `zone_id`, `cloudflare_account_id` and `dns_groups`; everything every domain shares
-(MX host, SPF, MTA-STS project and id, DMARC/TLS-RPT addresses, `mail.<domain>` as MAIL FROM) is a
+(MX host, SPF, MTA-STS project and id, DMARC/TLS-RPT addresses, `bounce.<domain>` as MAIL FROM) is a
 local inside the module. Change a convention for all domains at once, not per domain.
 
 - Per domain it manages the SES identity, DKIM and, depending on `dns_groups`, the Cloudflare
