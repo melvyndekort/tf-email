@@ -22,8 +22,8 @@ locals {
       spf = { name = "@", type = "TXT", content = "\"v=spf1 include:amazonses.com ~all\"" }
     }
     mail_from = {
-      mail_from_mx  = { name = "mail", type = "MX", priority = 10, content = "feedback-smtp.eu-west-1.amazonses.com" }
-      mail_from_spf = { name = "mail", type = "TXT", content = "\"v=spf1 include:amazonses.com -all\"" }
+      mail_from_mx  = { name = "bounce", type = "MX", priority = 10, content = "feedback-smtp.eu-west-1.amazonses.com" }
+      mail_from_spf = { name = "bounce", type = "TXT", content = "\"v=spf1 include:amazonses.com -all\"" }
     }
     mta_sts = {
       mta_sts_cname = { name = "mta-sts", type = "CNAME", ttl = 1, proxied = false, content = "${local.mta_sts_project}.pages.dev" }
@@ -58,7 +58,7 @@ resource "aws_ses_domain_mail_from" "this" {
   count = contains(var.dns_groups, "mail_from") ? 1 : 0
 
   domain           = aws_ses_domain_identity.this.domain
-  mail_from_domain = "mail.${var.domain}"
+  mail_from_domain = "bounce.${var.domain}"
 }
 
 resource "cloudflare_dns_record" "this" {
