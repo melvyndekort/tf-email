@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, Mock, patch
 from parsedmarc import InvalidDMARCReport
 
 import handler as handler_module
-from handler import handler
+from handler import _ntfy_token, handler
 
 
 def _s3_event(bucket="test-bucket", key="dmarc/report.xml"):
@@ -137,15 +137,15 @@ def test_notify_posts_to_ntfy_with_auth_header():
 
 def test_ntfy_token_reads_decrypted_ssm_parameter():
     """The token comes from SSM with decryption and is cached after the first read."""
-    handler_module._ntfy_token.cache_clear()
+    _ntfy_token.cache_clear()
     with patch("handler._ssm") as mock_ssm:
         mock_ssm.return_value.get_parameter.return_value = {
             "Parameter": {"Value": "secret-token"}
         }
-        assert handler_module._ntfy_token() == "secret-token"
-        assert handler_module._ntfy_token() == "secret-token"
+        assert _ntfy_token() == "secret-token"
+        assert _ntfy_token() == "secret-token"
     mock_ssm.return_value.get_parameter.assert_called_once()
     assert (
         mock_ssm.return_value.get_parameter.call_args.kwargs["WithDecryption"] is True
     )
-    handler_module._ntfy_token.cache_clear()
+    _ntfy_token.cache_clear()
