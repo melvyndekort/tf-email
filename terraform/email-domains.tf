@@ -47,11 +47,12 @@ resource "aws_ses_receipt_rule" "inbound" {
 }
 
 # Lets DMARC reports for domains outside mdekort.nl be delivered to dmarc.mdekort.nl.
+# RFC 7489 §7.1: the record sits under the host of the rua address, not under its parent.
 resource "cloudflare_dns_record" "report_auth" {
   for_each = toset([for domain in keys(local.email_domains) : domain if !endswith(domain, "mdekort.nl")])
 
   zone_id = local.cloudflare.mdekort_zone_id
-  name    = "${each.key}._report._dmarc"
+  name    = "${each.key}._report._dmarc.${var.dmarc_subdomain}"
   type    = "TXT"
   ttl     = 300
   content = "\"v=DMARC1\""

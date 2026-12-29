@@ -60,6 +60,7 @@ def _aggregate_findings(report):
     """Return a list of human-readable findings for one aggregate report's bad records."""
     findings = []
     metadata = report.get("report_metadata", {})
+    domain = report.get("policy_published", {}).get("domain", "unknown")
     for record in report.get("records", []):
         policy = record.get("policy_evaluated", {})
         alignment = record.get("alignment", {})
@@ -68,7 +69,7 @@ def _aggregate_findings(report):
             source = record.get("source", {})
             findings.append(
                 f"{metadata.get('org_name', 'unknown')} reported {record.get('count', '?')} "
-                f"email(s) from {source.get('ip_address', 'unknown')} "
+                f"email(s) for {domain} from {source.get('ip_address', 'unknown')} "
                 f"(disposition={disposition}, spf={policy.get('spf')}, dkim={policy.get('dkim')})"
             )
     return findings
