@@ -133,3 +133,19 @@ def test_notify_posts_to_ntfy_with_auth_header():
     _, kwargs = mock_post.call_args
     assert mock_post.call_args.args[0] == "https://ntfy.mdekort.nl/mail-alerts"
     assert kwargs["headers"]["Authorization"] == "Bearer secret-token"
+
+
+def test_ntfy_token_reads_decrypted_ssm_parameter():
+    """The token comes from SSM with decryption and is cached after the first read."""
+    handler_module._ntfy_token.cache_clear()
+    with patch("handler._ssm") as mock_ssm:
+        mock_ssm.return_value.get_parameter.return_value = {
+            "Parameter": {"Value": "secret-token"}
+        }
+        assert handler_module._ntfy_token() == "secret-token"
+        assert handler_module._ntfy_token() == "secret-token"
+    mock_ssm.return_value.get_parameter.assert_called_once()
+    assert (
+        mock_ssm.return_value.get_parameter.call_args.kwargs["WithDecryption"] is True
+    )
+    handler_module._ntfy_token.cache_clear()
