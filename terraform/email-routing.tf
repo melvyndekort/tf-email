@@ -1,9 +1,10 @@
 # Cloudflare Email Routing for mdekort.nl: each family address forwards to that
 # person's Gmail account, and the catch-all goes to Melvyn. This is the live
-# inbound path while the SES/Postfix pipeline for mdekort.nl stays dormant.
-# Adopted from email-infra, which dropped the resources with
-# `removed { destroy = false }`; the ids are the live ones. Import, never
-# recreate: a recreated destination address has to be verified again by its owner.
+# inbound path while var.mdekort_inbound is "cloudflare" (until the cutover).
+# Adopted from email-infra by import (PR #49). The destination addresses are kept
+# whatever the variable says, because a recreated one has to be verified again
+# by its owner; only the rules and the catch-all go away when it is "ses".
+# The ids below are the live ones, kept for a manual re-import if state is lost.
 locals {
   routing_members = {
     melvyn = { email = "melvyndekort@gmail.com", address_id = "d375f97e281647babd42c4ff1b2d18bb", rule_id = "02816d8da98a4c8f8c427e4579eba488" }
@@ -22,7 +23,7 @@ resource "cloudflare_email_routing_address" "family" {
 }
 
 resource "cloudflare_email_routing_rule" "family" {
-  for_each = local.routing_members
+  for_each = local.mdekort_cloudflare_inbound ? local.routing_members : {}
 
   zone_id = local.cloudflare.mdekort_zone_id
   name    = title(each.key)
@@ -41,6 +42,8 @@ resource "cloudflare_email_routing_rule" "family" {
 }
 
 resource "cloudflare_email_routing_catch_all" "mdekort_nl" {
+  count = local.mdekort_cloudflare_inbound ? 1 : 0
+
   zone_id = local.cloudflare.mdekort_zone_id
   name    = "catch all"
   enabled = true
@@ -55,42 +58,7 @@ resource "cloudflare_email_routing_catch_all" "mdekort_nl" {
   }]
 }
 
-import {
-  for_each = local.routing_members
-
-  to = cloudflare_email_routing_address.family[each.key]
-  id = "${local.cloudflare.cloudflare_account_id}/${each.value.address_id}"
-}
-
-import {
-  for_each = local.routing_members
-
-  to = cloudflare_email_routing_rule.family[each.key]
-  id = "${local.cloudflare.mdekort_zone_id}/${each.value.rule_id}"
-}
-
-import {
-  to = cloudflare_email_routing_catch_all.mdekort_nl
-  id = local.cloudflare.mdekort_zone_id
-}
-
-# Inbound MX and SPF for mdekort.nl (module group `mx`/`spf`), adopted from email-infra.
-import {
-  to = module.email_domain["mdekort.nl"].cloudflare_dns_record.this["mx_route1"]
-  id = "${local.cloudflare.mdekort_zone_id}/f1f3d1623b0fcbcd4006014d6d272f8f"
-}
-
-import {
-  to = module.email_domain["mdekort.nl"].cloudflare_dns_record.this["mx_route2"]
-  id = "${local.cloudflare.mdekort_zone_id}/bd6634d6544f7d8a1146d2c11924e790"
-}
-
-import {
-  to = module.email_domain["mdekort.nl"].cloudflare_dns_record.this["mx_route3"]
-  id = "${local.cloudflare.mdekort_zone_id}/6a14ee4e44f6b51520e3fc22fefbdd51"
-}
-
-import {
-  to = module.email_domain["mdekort.nl"].cloudflare_dns_record.this["spf"]
-  id = "${local.cloudflare.mdekort_zone_id}/b1b00c07ddc8e1a09158baf529156a7e"
+moved {
+  from = cloudflare_email_routing_catch_all.mdekort_nl
+  to   = cloudflare_email_routing_catch_all.mdekort_nl[0]
 }
