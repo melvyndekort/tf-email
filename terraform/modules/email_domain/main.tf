@@ -16,10 +16,10 @@ locals {
       }
     }
     mx = {
-      mx = { name = "@", type = "MX", priority = 10, content = "inbound-smtp.eu-west-1.amazonaws.com" }
+      for key, mx in var.mx_records : key => { name = "@", type = "MX", priority = mx.priority, content = mx.content }
     }
     spf = {
-      spf = { name = "@", type = "TXT", content = "\"v=spf1 include:amazonses.com ~all\"" }
+      spf = { name = "@", type = "TXT", content = "\"${var.spf}\"" }
     }
     mail_from = {
       mail_from_mx  = { name = "bounce", type = "MX", priority = 10, content = "feedback-smtp.eu-west-1.amazonses.com" }
