@@ -30,7 +30,7 @@ certificate → Postfix `:2525` on `compute-1`.
 
 - `terraform/` — single root and single state, one file per component:
   `email-domains.tf` (+ `modules/email_domain`) per-domain SES identity, DKIM, rule and DNS;
-  `ses.tf` rule set and the test/sent-archive domains; `s3.tf`, `sns-sqs.tf`, `pipes.tf`,
+  `ses.tf` rule set and the test/sent-archive domains with their DNS; `mta-sts.tf` the shared MTA-STS Pages project (files in `mta-sts/`, published by `mta-sts.yml`); `s3.tf`, `sns-sqs.tf`, `pipes.tf`,
   `step-functions.tf` the inbound pipeline; `mail-delivery.tf` and `dmarc-collection.tf` the two
   Lambdas (placeholder code only) with everything that belongs to them; `postfix-relay.tf` the
   outbound SMTP user; `monitoring.tf` alarms and their routing
@@ -52,7 +52,7 @@ local inside the module. Change a convention for all domains at once, not per do
   records: `verification`, `dkim`, `mx`, `spf`, `mail_from` (also creates the SES MAIL FROM setting),
   `mta_sts` (also the Pages custom domain), `dmarc`, `dkim_policy`, `bimi`, `tls_rpt`.
 - `dns_groups` defaults to all groups. A group that is not listed creates nothing, which is how
-  `mdekort.nl` is in the module while most of its records still live in `email-infra`/`tf-cloudflare`.
+  `mdekort.nl` is in the module while its `mx` and `spf` records still live in `email-infra` (they change with the cutover).
 - The inbound receipt rule and the `<domain>._report._dmarc` authorization records are `for_each`
   resources over the same map in `email-domains.tf`. Rule order does not matter (recipients do not
   overlap), so the rules ignore `after`.

@@ -1,0 +1,7 @@
+version: STSv1
+mode: enforce
+mx: route1.mx.cloudflare.net
+mx: route2.mx.cloudflare.net
+mx: route3.mx.cloudflare.net
+mx: inbound-smtp.eu-west-1.amazonaws.com
+max_age: 604800
