@@ -12,7 +12,7 @@ moved {
 
 moved {
   from = aws_ses_receipt_rule.melvyn_dev
-  to   = module.email_domain["melvyn.dev"].aws_ses_receipt_rule.this
+  to   = aws_ses_receipt_rule.inbound["melvyn.dev"]
 }
 
 moved {
@@ -82,7 +82,7 @@ moved {
 
 moved {
   from = cloudflare_dns_record.melvyn_dev_dmarc_report_auth
-  to   = module.email_domain["melvyn.dev"].cloudflare_dns_record.this["report_auth"]
+  to   = cloudflare_dns_record.report_auth["melvyn.dev"]
 }
 
 moved {
@@ -112,7 +112,7 @@ moved {
 
 moved {
   from = aws_ses_receipt_rule.dekort_dev
-  to   = module.email_domain["dekort.dev"].aws_ses_receipt_rule.this
+  to   = aws_ses_receipt_rule.inbound["dekort.dev"]
 }
 
 moved {
@@ -182,7 +182,7 @@ moved {
 
 moved {
   from = cloudflare_dns_record.dekort_dev_dmarc_report_auth
-  to   = module.email_domain["dekort.dev"].cloudflare_dns_record.this["report_auth"]
+  to   = cloudflare_dns_record.report_auth["dekort.dev"]
 }
 
 moved {
@@ -212,7 +212,7 @@ moved {
 
 moved {
   from = aws_ses_receipt_rule.mdekort_nl
-  to   = module.email_domain["mdekort.nl"].aws_ses_receipt_rule.this
+  to   = aws_ses_receipt_rule.inbound["mdekort.nl"]
 }
 
 moved {

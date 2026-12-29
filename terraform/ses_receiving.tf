@@ -42,7 +42,7 @@ resource "aws_ses_receipt_rule" "sent_archive" {
 resource "aws_ses_receipt_rule" "dmarc_reports" {
   name          = "dmarc-reports"
   rule_set_name = aws_ses_receipt_rule_set.main.rule_set_name
-  after         = module.email_domain["dekort.dev"].receipt_rule_name
+  after         = aws_ses_receipt_rule.inbound["dekort.dev"].name
   recipients    = ["dmarc@${var.dmarc_subdomain}"]
   enabled       = true
   scan_enabled  = true
