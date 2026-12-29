@@ -58,6 +58,7 @@ def test_handler_failing_aggregate_record_sends_alert(mock_s3, mock_parse):
         "report_type": "aggregate",
         "report": {
             "report_metadata": {"org_name": "evil.example"},
+            "policy_published": {"domain": "melvyn.dev"},
             "records": [
                 {
                     "count": 3,
@@ -77,6 +78,7 @@ def test_handler_failing_aggregate_record_sends_alert(mock_s3, mock_parse):
         result = handler(_s3_event(), None)
 
     mock_notify.assert_called_once()
+    assert "for melvyn.dev from 9.9.9.9" in mock_notify.call_args.args[1]
     assert result["findings"] == 1
 
 
