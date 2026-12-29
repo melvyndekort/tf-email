@@ -1,2 +1,2 @@
-test_subdomain = "test.mdekort.nl"
+test_subdomain  = "test.mdekort.nl"
 mdekort_inbound = "ses"
