@@ -84,12 +84,41 @@ resource "aws_cloudwatch_event_rule" "mail_delivery_alarms" {
   })
 }
 
-data "aws_iam_role" "eventbridge_notifications" {
-  name = "eventbridge-oidc-notifications-role"
+resource "aws_iam_role" "eventbridge_notifications" {
+  name = "mail-alarms-eventbridge-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action    = "sts:AssumeRole"
+        Effect    = "Allow"
+        Principal = { Service = "events.amazonaws.com" }
+      }
+    ]
+  })
+}
+
+# The shared topic's policy (tf-aws, management/notifications.tf) lets any
+# principal in the organization publish, so a role in this account is enough.
+resource "aws_iam_role_policy" "eventbridge_notifications" {
+  name = "publish-to-shared-notifications-topic"
+  role = aws_iam_role.eventbridge_notifications.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = "sns:Publish"
+        Resource = "arn:aws:sns:eu-west-1:075673041815:aws-notifications"
+      }
+    ]
+  })
 }
 
 resource "aws_cloudwatch_event_target" "mail_delivery_alarms" {
   rule     = aws_cloudwatch_event_rule.mail_delivery_alarms.name
   arn      = "arn:aws:sns:eu-west-1:075673041815:aws-notifications"
-  role_arn = data.aws_iam_role.eventbridge_notifications.arn
+  role_arn = aws_iam_role.eventbridge_notifications.arn
 }
