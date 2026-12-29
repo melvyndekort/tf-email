@@ -26,9 +26,25 @@ certificate → Postfix `:2525` on `compute-1`.
 
 ## Repository Structure
 
-- `terraform/` — SES, S3, SNS/SQS, pipe, state machine, Lambda, alarms, IAM, SSM secrets
-- `mail_delivery/` — Lambda handler: fetches one message from S3 and relays it over SMTP
-- `tests/` — pytest suite (coverage gate 80%)
+- `terraform/` — single root and single state: SES, S3, SNS/SQS, pipe, state machine, Lambdas
+  (placeholder code only), alarms, IAM, SSM secrets
+- `lambdas/mail_delivery/` — delivery Lambda: fetches one message from S3 and relays it over SMTP
+- `lambdas/dmarc_processor/` — DMARC/TLS-RPT report processor, alerts through ntfy
+- Each Lambda is its own uv project (`handler.py`, `test_handler.py`, `pyproject.toml`, `uv.lock`,
+  `.python-version`), so dependencies, coverage and deploys never mix. `make test` / `make lint`
+  loop over `lambdas/*/`.
+
+## CI/CD
+
+- Terraform creates each Lambda once with placeholder code and `ignore_changes` on
+  `filename`/`source_code_hash`; it never deploys real code.
+- `terraform-pr.yml` / `terraform-apply.yml` (path filter `terraform/**`) use the shared `gha-workflows`.
+- Per Lambda, thin callers (`mail-delivery[-pr].yml`, `dmarc-processor[-pr].yml`, path filter
+  `lambdas/<name>/**`) call the reusable `lambda-pr.yml` (ruff, pylint, pytest, Codecov under a
+  per-Lambda flag) and `lambda-apply.yml` (package, `aws lambda update-function-code`).
+- The Lambda's `.python-version` must match the runtime in Terraform; compiled wheels are ABI-specific.
+- Dependabot auto-merges use `GITHUB_TOKEN`, which fires no `push` event, so `dependabot.yml`'s
+  `trigger-deploy` job dispatches the matching deploy workflow(s) based on the merged PR's changed paths.
 
 ## Operations
 

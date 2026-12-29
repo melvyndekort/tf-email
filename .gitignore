@@ -12,3 +12,18 @@ lambda.zip
 # IDE
 .idea/
 .vscode/
+
+# Python (lambdas/*)
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+lambdas/*/package/
+lambdas/*/lambda.zip
+lambdas/*/requirements.txt
+
+# Terraform placeholder archives
+terraform/dmarc-processor.zip
+dmarc-processor.zip

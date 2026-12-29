@@ -1,0 +1,20 @@
+name: Test mail-delivery
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'lambdas/mail_delivery/**'
+      - '.github/workflows/mail-delivery-pr.yml'
+      - '.github/workflows/lambda-pr.yml'
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/lambda-pr.yml
+    with:
+      function_name: mail-delivery
+      lambda_dir: lambdas/mail_delivery

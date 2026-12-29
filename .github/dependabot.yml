@@ -26,12 +26,24 @@ updates:
       - "melvyndekort"
 
   - package-ecosystem: "uv"
-    directory: "/"
+    directory: "/lambdas/mail_delivery"
     schedule:
       interval: "weekly"
     rebase-strategy: "auto"
     groups:
-      uv-root:
+      mail-delivery-dependencies:
+        patterns:
+          - "*"
+    assignees:
+      - "melvyndekort"
+
+  - package-ecosystem: "uv"
+    directory: "/lambdas/dmarc_processor"
+    schedule:
+      interval: "weekly"
+    rebase-strategy: "auto"
+    groups:
+      dmarc-processor-dependencies:
         patterns:
           - "*"
     assignees:

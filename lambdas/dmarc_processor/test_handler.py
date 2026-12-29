@@ -5,8 +5,8 @@ from unittest.mock import MagicMock, Mock, patch
 
 from parsedmarc import InvalidDMARCReport
 
-from dmarc_processor import handler as handler_module
-from dmarc_processor.handler import handler
+import handler as handler_module
+from handler import handler
 
 
 def _s3_event(bucket="test-bucket", key="dmarc/report.xml"):
@@ -14,11 +14,13 @@ def _s3_event(bucket="test-bucket", key="dmarc/report.xml"):
     return {"Records": [{"s3": {"bucket": {"name": bucket}, "object": {"key": key}}}]}
 
 
-@patch("dmarc_processor.handler.parse_report_file")
-@patch("dmarc_processor.handler._s3")
+@patch("handler.parse_report_file")
+@patch("handler._s3")
 def test_handler_clean_aggregate_report_sends_no_alert(mock_s3, mock_parse):
     """A fully-passing aggregate record produces no finding and no alert."""
-    mock_s3.return_value.get_object.return_value = {"Body": Mock(read=lambda: b"<xml/>")}
+    mock_s3.return_value.get_object.return_value = {
+        "Body": Mock(read=lambda: b"<xml/>")
+    }
     mock_parse.return_value = {
         "report_type": "aggregate",
         "report": {
@@ -28,24 +30,30 @@ def test_handler_clean_aggregate_report_sends_no_alert(mock_s3, mock_parse):
                     "count": 10,
                     "source": {"ip_address": "1.2.3.4"},
                     "alignment": {"spf": True, "dkim": True, "dmarc": True},
-                    "policy_evaluated": {"disposition": "none", "spf": "pass", "dkim": "pass"},
+                    "policy_evaluated": {
+                        "disposition": "none",
+                        "spf": "pass",
+                        "dkim": "pass",
+                    },
                 }
             ],
         },
     }
 
-    with patch("dmarc_processor.handler._notify") as mock_notify:
+    with patch("handler._notify") as mock_notify:
         result = handler(_s3_event(), None)
 
     mock_notify.assert_not_called()
     assert result["findings"] == 0
 
 
-@patch("dmarc_processor.handler.parse_report_file")
-@patch("dmarc_processor.handler._s3")
+@patch("handler.parse_report_file")
+@patch("handler._s3")
 def test_handler_failing_aggregate_record_sends_alert(mock_s3, mock_parse):
     """A rejected/misaligned aggregate record produces exactly one alert."""
-    mock_s3.return_value.get_object.return_value = {"Body": Mock(read=lambda: b"<xml/>")}
+    mock_s3.return_value.get_object.return_value = {
+        "Body": Mock(read=lambda: b"<xml/>")
+    }
     mock_parse.return_value = {
         "report_type": "aggregate",
         "report": {
@@ -55,21 +63,25 @@ def test_handler_failing_aggregate_record_sends_alert(mock_s3, mock_parse):
                     "count": 3,
                     "source": {"ip_address": "9.9.9.9"},
                     "alignment": {"spf": False, "dkim": False, "dmarc": False},
-                    "policy_evaluated": {"disposition": "reject", "spf": "fail", "dkim": "fail"},
+                    "policy_evaluated": {
+                        "disposition": "reject",
+                        "spf": "fail",
+                        "dkim": "fail",
+                    },
                 }
             ],
         },
     }
 
-    with patch("dmarc_processor.handler._notify") as mock_notify:
+    with patch("handler._notify") as mock_notify:
         result = handler(_s3_event(), None)
 
     mock_notify.assert_called_once()
     assert result["findings"] == 1
 
 
-@patch("dmarc_processor.handler.parse_report_file")
-@patch("dmarc_processor.handler._s3")
+@patch("handler.parse_report_file")
+@patch("handler._s3")
 def test_handler_smtp_tls_failures_send_alert(mock_s3, mock_parse):
     """A TLS-RPT report with failed sessions produces exactly one alert."""
     mock_s3.return_value.get_object.return_value = {"Body": Mock(read=lambda: b"{}")}
@@ -87,18 +99,20 @@ def test_handler_smtp_tls_failures_send_alert(mock_s3, mock_parse):
         },
     }
 
-    with patch("dmarc_processor.handler._notify") as mock_notify:
+    with patch("handler._notify") as mock_notify:
         result = handler(_s3_event(key="dmarc/tlsrpt.json"), None)
 
     mock_notify.assert_called_once()
     assert result["findings"] == 1
 
 
-@patch("dmarc_processor.handler.parse_report_file")
-@patch("dmarc_processor.handler._s3")
+@patch("handler.parse_report_file")
+@patch("handler._s3")
 def test_handler_unparseable_report_does_not_raise(mock_s3, mock_parse):
     """An unparseable object is logged and skipped, not raised."""
-    mock_s3.return_value.get_object.return_value = {"Body": Mock(read=lambda: b"garbage")}
+    mock_s3.return_value.get_object.return_value = {
+        "Body": Mock(read=lambda: b"garbage")
+    }
     mock_parse.side_effect = InvalidDMARCReport("not a report")
 
     result = handler(_s3_event(), None)
@@ -108,9 +122,11 @@ def test_handler_unparseable_report_does_not_raise(mock_s3, mock_parse):
 
 def test_notify_posts_to_ntfy_with_auth_header():
     """_notify builds the request with the ntfy token as a bearer header."""
-    with patch.dict(os.environ, {"NTFY_URL": "https://ntfy.mdekort.nl/mail-alerts"}), patch(
-        "dmarc_processor.handler._ntfy_token", return_value="secret-token"
-    ), patch("dmarc_processor.handler.requests.post") as mock_post:
+    with (
+        patch.dict(os.environ, {"NTFY_URL": "https://ntfy.mdekort.nl/mail-alerts"}),
+        patch("handler._ntfy_token", return_value="secret-token"),
+        patch("handler.requests.post") as mock_post,
+    ):
         mock_post.return_value = MagicMock(raise_for_status=lambda: None)
         handler_module._notify("title", "message")  # pylint: disable=protected-access
 

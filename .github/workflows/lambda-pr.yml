@@ -1,0 +1,40 @@
+name: Lambda PR
+
+on:
+  workflow_call:
+    inputs:
+      function_name:
+        required: true
+        type: string
+      lambda_dir:
+        required: true
+        type: string
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # Codecov OIDC (use_oidc), not AWS
+      contents: read
+    defaults:
+      run:
+        working-directory: ${{ inputs.lambda_dir }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv python install
+      - run: uv sync --all-extras
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pylint handler.py test_handler.py
+      - run: uv run pytest --cov --cov-report=xml
+      - name: Prefix coverage paths with the Lambda directory
+        # Both Lambdas have a handler.py; without a prefix Codecov would merge them.
+        run: sed -i 's|filename="|filename="${{ inputs.lambda_dir }}/|' coverage.xml
+      - uses: codecov/codecov-action@v7
+        with:
+          fail_ci_if_error: true
+          files: ${{ inputs.lambda_dir }}/coverage.xml
+          flags: ${{ inputs.function_name }}
+          use_oidc: true
+          verbose: true

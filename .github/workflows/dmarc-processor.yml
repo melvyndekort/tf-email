@@ -1,0 +1,23 @@
+name: Deploy dmarc-processor
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'lambdas/dmarc_processor/**'
+      - '.github/workflows/dmarc-processor.yml'
+      - '.github/workflows/lambda-apply.yml'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/lambda-apply.yml
+    secrets:
+      AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
+    with:
+      function_name: dmarc-processor
+      lambda_dir: lambdas/dmarc_processor

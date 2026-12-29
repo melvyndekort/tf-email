@@ -1,8 +1,7 @@
 [project]
-name = "tf-email"
-version = "0.1.0"
-description = "Family email platform: SES receiving/sending, delivery Lambda, for mdekort.nl"
-authors = [{name = "Melvyn de Kort", email = "melvyn@mdekort.nl"}]
+name = "tf-email-dmarc-processor"
+version = "1.0.0"
+description = "DMARC/TLS-RPT report processor Lambda, alerts through ntfy"
 requires-python = ">=3.12"
 dependencies = [
     "boto3>=1.42.88",
@@ -14,8 +13,6 @@ dependencies = [
 dev = [
     "pytest>=9.0.3",
     "pytest-cov>=7.1.0",
-    "boto3>=1.42.88",
-    "moto>=5.1.22",
     "pylint>=3.3.0",
     "ruff>=0.16.0",
 ]
@@ -25,13 +22,9 @@ dev = [
 # pylint's static analysis can't introspect its submodules without this.
 extension-pkg-allow-list = ["cramjam"]
 
-[tool.hatch.build.targets.wheel]
-packages = ["mail_delivery", "dmarc_processor"]
-
 [tool.pytest.ini_options]
-testpaths = ["tests"]
 pythonpath = ["."]
 
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+[tool.coverage.run]
+source = ["."]
+omit = ["test_*.py"]

@@ -1,0 +1,20 @@
+name: Test dmarc-processor
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'lambdas/dmarc_processor/**'
+      - '.github/workflows/dmarc-processor-pr.yml'
+      - '.github/workflows/lambda-pr.yml'
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/lambda-pr.yml
+    with:
+      function_name: dmarc-processor
+      lambda_dir: lambdas/dmarc_processor

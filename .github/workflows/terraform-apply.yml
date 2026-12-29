@@ -1,6 +1,5 @@
-# The workflow NAME is load-bearing: the trigger-deploy job in dependabot.yml
-# dispatches it by name after an auto-merged Terraform PR, because a
-# GITHUB_TOKEN merge fires no push event. Keep the two in sync.
+# The trigger-deploy job in dependabot.yml dispatches this file by name after an
+# auto-merged Dependabot PR, because a GITHUB_TOKEN merge fires no push event.
 name: Deploy Infrastructure
 
 on:

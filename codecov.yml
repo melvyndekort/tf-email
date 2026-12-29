@@ -8,3 +8,15 @@ coverage:
       default:
         target: 80%
         threshold: 1%
+
+# Each Lambda uploads under its own flag from its own PR workflow; carryforward
+# keeps the other Lambda's last coverage when a PR only touches one of them.
+flags:
+  mail-delivery:
+    paths:
+      - lambdas/mail_delivery/
+    carryforward: true
+  dmarc-processor:
+    paths:
+      - lambdas/dmarc_processor/
+    carryforward: true
