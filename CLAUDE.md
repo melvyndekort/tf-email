@@ -26,8 +26,12 @@ certificate → Postfix `:2525` on `compute-1`.
 
 ## Repository Structure
 
-- `terraform/` — single root and single state: SES, S3, SNS/SQS, pipe, state machine, Lambdas
-  (placeholder code only), alarms, IAM, SSM secrets
+- `terraform/` — single root and single state, one file per component:
+  `email-domains.tf` (+ `modules/email_domain`) per-domain SES identity, DKIM, rule and DNS;
+  `ses.tf` rule set and the test/sent-archive domains; `s3.tf`, `sns-sqs.tf`, `pipes.tf`,
+  `step-functions.tf` the inbound pipeline; `mail-delivery.tf` and `dmarc-collection.tf` the two
+  Lambdas (placeholder code only) with everything that belongs to them; `postfix-relay.tf` the
+  outbound SMTP user; `monitoring.tf` alarms and their routing
 - `lambdas/mail_delivery/` — delivery Lambda: fetches one message from S3 and relays it over SMTP
 - `lambdas/dmarc_processor/` — DMARC/TLS-RPT report processor, alerts through ntfy
 - Each Lambda is its own uv project (`handler.py`, `test_handler.py`, `pyproject.toml`, `uv.lock`,
@@ -60,9 +64,9 @@ certificate → Postfix `:2525` on `compute-1`.
   Lambda or Postfix.
 - **Local testing before pushing a state-machine/pipeline change:** run a real [AWS
   Emulator](https://github.com/aws/aws-emulator) instance and apply this repo's actual,
-  unmodified `s3.tf`/`sns_sqs.tf`/`pipes.tf`/`step_functions.tf`/`lambda.tf`/`iam.tf`/`ssm.tf`
+  unmodified `s3.tf`/`sns-sqs.tf`/`pipes.tf`/`step-functions.tf`/`mail-delivery.tf`/`postfix-relay.tf`
   against it (local backend, provider `endpoints` block pointed at the emulator's port, skip
-  `ses.tf`/`ses_receiving.tf`/`monitoring.tf`/`outputs.tf` and override `secrets.tf` with a
+  `ses.tf`/`email-domains.tf`/`dmarc-collection.tf`/`monitoring.tf`/`outputs.tf` and override `secrets.tf` with a
   dummy `local.secrets`) — this is a real `terraform apply`, not just `validate`, so it exercises
   the actual ASL. Deploy a small stub Lambda that reuses the real `PermanentDeliveryError`/
   `TransientDeliveryError` class names, then drive scenarios with real `aws stepfunctions
