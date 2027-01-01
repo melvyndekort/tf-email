@@ -18,7 +18,7 @@ Full design: `Tech/Homelab/planning/family-email-architecture.md` in the Obsidia
 
 All three domains run fully on the pipeline; `mdekort.nl`'s MX points at SES (`mdekort_inbound = "ses"` in
 `terraform.tfvars`). The variable's `"cloudflare"` value remains as the rollback (Cloudflare Email Routing to
-Gmail, `email-routing.tf`; only the destination addresses exist now). Still open: verification, then phase two
+Gmail, `email-routing.tf`; only the destination addresses exist now). Still open: the backup and DMARC report checks, then phase two
 (remove Gmail send-as and `gmail-send-as.tf`, trim the MTA-STS policy, SPF `-all`). The runbook is
 `Tech/Homelab/planning/family-email-cutover.md` in the Obsidian vault, day-to-day operation is in
 `Tech/Homelab/infrastructure/email-operations.md`. `email-infra` was retired and archived on 2026-12-29;
