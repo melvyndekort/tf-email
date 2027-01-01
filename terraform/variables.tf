@@ -1,9 +1,3 @@
-variable "test_subdomain" {
-  description = "Test subdomain used to prove the AWS pipeline end-to-end before touching the production mdekort.nl identity/rule set (architecture doc §12 step 2)"
-  type        = string
-  default     = "test.mdekort.nl"
-}
-
 variable "archive_subdomain" {
   description = "Dead-end subdomain used for the outbound-archive BCC (architecture doc §3, §6.8, §12 step 5) - receives a copy of every sent message via S3 only, no SNS/Lambda, never delivered to a mailbox"
   type        = string

@@ -33,7 +33,7 @@ certificate → Postfix `:2525` on `compute-1`.
 
 - `terraform/` — single root and single state, one file per component:
   `email-domains.tf` (+ `modules/email_domain`) per-domain SES identity, DKIM, rule and DNS;
-  `ses.tf` rule set and the test/sent-archive domains with their DNS; `mta-sts.tf` the shared MTA-STS Pages project (files in `mta-sts/`, published by `mta-sts.yml`); `s3.tf`, `sns-sqs.tf`, `pipes.tf`,
+  `ses.tf` rule set and the sent-archive domain with its DNS; `mta-sts.tf` the shared MTA-STS Pages project (files in `mta-sts/`, published by `mta-sts.yml`); `s3.tf`, `sns-sqs.tf`, `pipes.tf`,
   `step-functions.tf` the inbound pipeline; `mail-delivery.tf` and `dmarc-collection.tf` the two
   Lambdas (placeholder code only) with everything that belongs to them; `postfix-relay.tf` the
   outbound SMTP user; `monitoring.tf` alarms and their routing
@@ -63,7 +63,7 @@ local inside the module. Change a convention for all domains at once, not per do
 - The inbound receipt rule and the `<domain>._report._dmarc` authorization records are `for_each`
   resources over the same map in `email-domains.tf`. Rule order does not matter (recipients do not
   overlap), so the rules ignore `after`.
-- Not in the module: `test.mdekort.nl`, `sent-archive` (`ses.tf`) and `dmarc.mdekort.nl`
+- Not in the module: `sent-archive` (`ses.tf`) and `dmarc.mdekort.nl`
   (`dmarc-collection.tf`) have a different shape.
 - **Migrating a record group for `mdekort.nl`:** (1) in the source repo, a `removed { lifecycle {
   destroy = false } }` block for those records, applied first; (2) here, add the group to
