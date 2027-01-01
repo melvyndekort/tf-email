@@ -1,1 +1,2 @@
-test_subdomain = "test.mdekort.nl"
+test_subdomain  = "test.mdekort.nl"
+delivery_paused = true
