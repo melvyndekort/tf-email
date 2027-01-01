@@ -10,22 +10,19 @@ AWS/Terraform engineer.
 
 Family email platform for `mdekort.nl` — SES receiving/sending, S3, SNS/SQS and a delivery
 Lambda, plus DMARC/TLS-RPT collection, and the Cloudflare Email Routing and Gmail "Send mail as"
-SMTP users that `mdekort.nl` actually uses today. It was built to replace both when Google planned
-to remove "Send mail as" (Jan 2027); Google withdrew that on 2026-12-16, but Melvyn decided on
-2026-12-29 to migrate off Gmail anyway, so the replacement is built and waiting for the cutover.
+SMTP users left over from Gmail. `mdekort.nl` was cut over from Gmail to this platform on 2027-01-01
+(Google had withdrawn the removal of "Send mail as" on 2026-12-16; Melvyn migrated anyway).
 Full design: `Tech/Homelab/planning/family-email-architecture.md` in the Obsidian vault.
 
 ## Current status
 
-`mdekort.nl` stays on Gmail: inbound is **Cloudflare Email Routing** (MX `route{1,2,3}.mx.cloudflare.net`,
-`email-routing.tf`, forwarding to each person's Gmail), outbound is Gmail send-as through per-person SES SMTP
-users (`gmail-send-as.tf`; only Melvyn and Karin use them, the kids' accounts cannot). The SES identity and
-receipt rule for `mdekort.nl` are live but no MX points at them. `melvyn.dev` and `dekort.dev` run fully on the
-pipeline. The cutover's DNS step is one variable, `mdekort_inbound` (`"cloudflare"` now, `"ses"` at the cutover; see
-`variables.tf`), and the cutover is **planned, date open**; the
-runbook is `Tech/Homelab/planning/family-email-cutover.md` in the Obsidian vault, day-to-day operation is in
-`Tech/Homelab/infrastructure/email-operations.md`. Do not run the cutover without Melvyn's go-ahead on the day. `email-infra` was retired and archived on
-2026-12-29; everything it held lives here.
+All three domains run fully on the pipeline; `mdekort.nl`'s MX points at SES (`mdekort_inbound = "ses"` in
+`terraform.tfvars`). The variable's `"cloudflare"` value remains as the rollback (Cloudflare Email Routing to
+Gmail, `email-routing.tf`; only the destination addresses exist now). Still open: verification, then phase two
+(remove Gmail send-as and `gmail-send-as.tf`, trim the MTA-STS policy, SPF `-all`). The runbook is
+`Tech/Homelab/planning/family-email-cutover.md` in the Obsidian vault, day-to-day operation is in
+`Tech/Homelab/infrastructure/email-operations.md`. `email-infra` was retired and archived on 2026-12-29;
+everything it held lives here.
 
 ## Mail flow
 
