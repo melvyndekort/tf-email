@@ -9,17 +9,19 @@ AWS/Terraform engineer.
 ## What This Does
 
 Family email platform for `mdekort.nl` — SES receiving/sending, S3, SNS/SQS and a delivery
-Lambda, plus DMARC/TLS-RPT collection, and the Cloudflare Email Routing and Gmail "Send mail as"
-SMTP users left over from Gmail. `mdekort.nl` was cut over from Gmail to this platform on 2027-01-01
-(Google had withdrawn the removal of "Send mail as" on 2026-12-16; Melvyn migrated anyway).
+Lambda, plus DMARC/TLS-RPT collection, and the Cloudflare Email Routing left over from Gmail.
+`mdekort.nl` was cut over from Gmail to this platform on 2027-01-01 (Google had withdrawn the
+removal of "Send mail as" on 2026-12-16; Melvyn migrated anyway). The Gmail "Send mail as" SMTP
+users (`gmail-send-as.tf`) were removed 2027-01-02 once Melvyn dropped "Send mail as" from Gmail.
 Full design: `Tech/Homelab/planning/family-email-architecture.md` in the Obsidian vault.
 
 ## Current status
 
 All three domains run fully on the pipeline; `mdekort.nl`'s MX points at SES (`mdekort_inbound = "ses"` in
 `terraform.tfvars`). The variable's `"cloudflare"` value remains as the rollback (Cloudflare Email Routing to
-Gmail, `email-routing.tf`; only the destination addresses exist now). Still open: the backup and DMARC report checks, then phase two
-(remove Gmail send-as and `gmail-send-as.tf`, trim the MTA-STS policy, SPF `-all`). The runbook is
+Gmail, `email-routing.tf`; only the destination addresses exist now). Backup and DMARC report checks done
+2027-01-02; Gmail send-as removed the same day. Still open: trim the MTA-STS policy, remove the
+rollback path (`email-routing.tf`), and SPF `-all` after a couple of weeks of clean DMARC reports. The runbook is
 `Tech/Homelab/planning/family-email-cutover.md` in the Obsidian vault, day-to-day operation is in
 `Tech/Homelab/infrastructure/email-operations.md`. `email-infra` was retired and archived on 2026-12-29;
 everything it held lives here.
