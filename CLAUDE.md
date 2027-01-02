@@ -17,11 +17,12 @@ Full design: `Tech/Homelab/planning/family-email-architecture.md` in the Obsidia
 
 ## Current status
 
-All three domains run fully on the pipeline; `mdekort.nl`'s MX points at SES (`mdekort_inbound = "ses"` in
-`terraform.tfvars`). The variable's `"cloudflare"` value remains as the rollback (Cloudflare Email Routing to
-Gmail, `email-routing.tf`; only the destination addresses exist now). Backup and DMARC report checks done
-2027-01-02; Gmail send-as removed the same day. Still open: trim the MTA-STS policy, remove the
-rollback path (`email-routing.tf`), and SPF `-all` after a couple of weeks of clean DMARC reports. The runbook is
+All three domains run fully on the pipeline; `mdekort.nl` uses the module defaults (SES MX,
+SES-only SPF) like every other domain. Backup and DMARC report checks done 2027-01-02; Gmail
+send-as removed the same day; the Cloudflare Email Routing rollback path (`email-routing.tf`,
+`var.mdekort_inbound`, the five forwarding destination addresses) removed the same day too.
+Still open: trim the MTA-STS policy, and SPF `-all` after a couple of weeks of clean DMARC
+reports. The runbook is
 `Tech/Homelab/planning/family-email-cutover.md` in the Obsidian vault, day-to-day operation is in
 `Tech/Homelab/infrastructure/email-operations.md`. `email-infra` was retired and archived on 2026-12-29;
 everything it held lives here.
@@ -57,11 +58,12 @@ local inside the module. Change a convention for all domains at once, not per do
   records: `verification`, `dkim`, `mx`, `spf`, `mail_from` (also creates the SES MAIL FROM setting),
   `mta_sts` (also the Pages custom domain), `dmarc`, `dkim_policy`, `bimi`, `tls_rpt`.
 - `dns_groups` defaults to all groups. A group that is not listed creates nothing, which is how
-  `mdekort.nl` lists `mx` and `spf` too; while `var.mdekort_inbound` is `"cloudflare"` it overrides them
-  (`mx_records`, `spf` in `email-domains.tf`) with the Cloudflare Email Routing MX records and SPF include, and
-  `email-routing.tf` manages the rules and catch-all. At `"ses"` the overrides become `null` (module defaults:
-  SES MX, SES-only SPF) and the rules and catch-all are destroyed. The five destination addresses are kept in
-  both states so a rollback needs no re-verification. The dashboard Email Routing toggle is not managed here.
+  `mdekort.nl` lists `mx` and `spf` too — it used to override them (`mx_records`, `spf` in
+  `email-domains.tf`) with Cloudflare Email Routing's MX records and SPF include while `email-routing.tf`
+  managed the forwarding rules and catch-all (the rollback path to Gmail). Both were removed
+  2027-01-02 once the cutover was confirmed stable, destroying the rules, catch-all and the five
+  Cloudflare Email Routing destination addresses; `mdekort.nl` now just takes the module defaults
+  (SES MX, SES-only SPF) like every other domain. The dashboard Email Routing toggle is not managed here.
 - The inbound receipt rule and the `<domain>._report._dmarc` authorization records are `for_each`
   resources over the same map in `email-domains.tf`. Rule order does not matter (recipients do not
   overlap), so the rules ignore `after`.
