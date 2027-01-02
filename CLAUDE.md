@@ -21,6 +21,15 @@ All three domains run fully on the pipeline; `mdekort.nl` uses the module defaul
 SES-only SPF) like every other domain. Backup and DMARC report checks done 2027-01-02; Gmail
 send-as removed the same day; the Cloudflare Email Routing rollback path (`email-routing.tf`,
 `var.mdekort_inbound`, the five forwarding destination addresses) removed the same day too.
+
+**Known leftover:** a zone-level Email Routing catch-all rule for `mdekort.nl` (not
+Terraform-managed, `source: "api"`) still exists in Cloudflare, forwarding to
+`melvyndekort@gmail.com`. `cloudflare_email_routing_catch_all` destroy only removes the
+resource from Terraform state — the provider cannot delete/reset this singleton via the API
+(confirmed by the apply's own warning and a direct API check). No live effect (MX no longer
+points at Cloudflare); Melvyn plans to disable it by hand later (dashboard or a direct API
+call with his own token).
+
 Still open: trim the MTA-STS policy, and SPF `-all` after a couple of weeks of clean DMARC
 reports. The runbook is
 `Tech/Homelab/planning/family-email-cutover.md` in the Obsidian vault, day-to-day operation is in
