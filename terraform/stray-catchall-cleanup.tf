@@ -22,5 +22,5 @@ resource "cloudflare_email_routing_catch_all" "stray_cleanup" {
 
 import {
   to = cloudflare_email_routing_catch_all.stray_cleanup
-  id = "${local.cloudflare.mdekort_zone_id}/32511f9367f34369994f8a0510dc0073"
+  id = local.cloudflare.mdekort_zone_id
 }
